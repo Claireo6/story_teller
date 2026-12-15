@@ -38,7 +38,7 @@ body{font-family:var(--kai);color:var(--ink)}
 .plaque svg{position:absolute;inset:0}
 .plaque .t{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:14px}
 .plaque .over{font:700 13px var(--serif);letter-spacing:.5em;color:var(--gold3);position:absolute;top:13px;left:0;right:0;text-align:center}
-.plaque h1{font:900 31px var(--serif);letter-spacing:.14em;padding-top:14px;color:var(--ink)}
+.plaque h1{font:900 26px var(--serif);letter-spacing:.08em;padding-top:14px;color:var(--ink);white-space:nowrap}
 .plaque .sunmark{width:40px;height:40px;margin-top:14px}
 .chapter{position:absolute;left:120px;top:22px;display:flex;align-items:center;gap:10px;font:700 17px var(--serif);letter-spacing:.2em}
 .chapter small{display:block;font:400 12px var(--kai);letter-spacing:.3em;color:var(--ink2)}
@@ -171,6 +171,11 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .goal.locked b{color:var(--ink2)}
 .goal.locked .stamp{color:var(--ink2);border-style:dashed}
 .goal.just{animation:pulse 1.2s ease-out}
+.goal{position:relative}
+.goal.target{border:2.5px solid var(--ink);background:#fffaf0;padding-right:50px}
+.goal.on.target{background:linear-gradient(90deg,#f3d27a,#f8e6b0)}
+.goal.target::after{content:"題目";position:absolute;right:8px;top:50%;transform:translateY(-50%);font:700 11px var(--serif);letter-spacing:.1em;
+  background:var(--ink);color:var(--cream);border-radius:9px;padding:1px 7px}
 @keyframes pulse{30%{transform:scale(1.06)}}
 .goal{padding:5px 8px;margin:3px 0}
 .goal small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
@@ -619,7 +624,7 @@ const POSE = {
 
 // 結局圖鑑的副標題和提示
 const ENDING_SUB = {
-  original: ["墜落的太陽之子", "照著神話原本的樣子發展"],
+  original: ["墜落的太陽之子", "照著神話原本的故事走"],
   prove: ["馭日而歸", "如果法厄同先學會駕駛呢？"],
   patricide: ["破碎的誓言", "如果父親反悔了呢？"],
   zeus: ["天外來客", "如果換宙斯來開太陽車？"],
@@ -767,11 +772,12 @@ function renderGoals() {
   $("goals").innerHTML = LEVEL.endings.map((e, i) => {
     const done = collected.has(e.id);
     const [sub, hint] = ENDING_SUB[e.id] || ["", ""];
-    return `<div class="goal ${done ? "on" : "locked"} ${justDone === e.id ? "just" : ""}" data-id="${e.id}" title="${done ? "點一下重看這條故事" : "提示：" + hint}">
+    return `<div class="goal ${done ? "on" : "locked"} ${justDone === e.id ? "just" : ""} ${target === e.id ? "target" : ""}" data-id="${e.id}" title="點一下：把這個結局設為題目，並看提示">
       <div class="stamp">${ROM[i]}</div>
       <div><b>${done ? e.goal.replace(" 或 得到太陽神的認可", "").replace("殺死眾人", e.id === "approval" ? "父親的認可" : "懲罰眾人") : "？？？"}</b>
       <small>${done ? sub : hint}</small></div></div>`;
   }).join("") + `<div class="count">已寫出 ${collected.size} / ${LEVEL.endings.length}</div>`;
+  $("title").textContent = ENDING_SUB[target][1];   // 上方題目＝目前選的結局的 if 線
 }
 
 function renderSide() {
@@ -1003,8 +1009,8 @@ document.addEventListener("selectstart", e => { if (drag || e.target.closest?.("
 
 // 點已達成的結局：重看那條故事
 $("goals").addEventListener("click", e => {
-  const g = e.target.closest(".goal.on"); if (!g) return;
-  loadRoute(g.dataset.id);
+  const g = e.target.closest(".goal"); if (!g) return;
+  setTarget(g.dataset.id);   // 已達成的結局要重看，在提示裡按「重看這條故事」
 });
 
 function loadRoute(id) {
@@ -1484,27 +1490,62 @@ function showEnding(e, isNew) {
     <button class="pill" onclick="resetBoard();closeModal()">重新開始</button></div>`);
 }
 
-// 提示裡的神話摘要：照奧維德《變形記》的原本故事走，6 步對應 6 格；<em> 標出要用的場景卡和動作卡
-const MYTH_SUMMARY = [
-  "在<em>人間</em>，眾人不相信法厄同是太陽神的兒子，對他<em>嘲笑</em>。",
-  "法厄同回家<em>尋找</em>母親克呂墨涅，母親告訴他：你的父親就是太陽神赫利歐斯。",
-  "他來到<em>太陽神宮殿</em>，赫利歐斯為了證明自己是父親，對他許下<em>承諾</em>：任何願望都會實現。",
-  "法厄同許願要<em>駕駛太陽車</em>。他飛上<em>天空</em>，卻控制不住神馬，大地燃起大火。",
-  "為了拯救世界，宙斯在<em>天空</em>用閃電<em>懲罰</em>法厄同，擊落太陽車。",
-  "法厄同墜落<em>人間</em>，<em>死亡</em>。",
-];
+// 目前的題目：玩家在結局圖鑑點哪個結局，就以那個結局為目標；預設照神話原本的故事走
+let target = "original";
+
+// 每條路線的提示：6 步對應 6 格；<em> 標出要用的場景卡和動作卡（文字對照 level1.js 的規則寫，改規則時要一起改）
+const H = {
+  mock:    "在<em>人間</em>，眾人不相信法厄同是太陽神的兒子，對他<em>嘲笑</em>。",
+  seek:    "法厄同在<em>人間</em><em>尋找</em>母親克呂墨涅，母親告訴他：你的父親就是太陽神赫利歐斯。",
+  promise: "法厄同來到<em>太陽神宮殿</em>，赫利歐斯為了證明自己是父親，對法厄同許下<em>承諾</em>：任何願望都會實現。",
+  crash:   "法厄同許願要<em>駕駛太陽車</em>。他飛上<em>天空</em>，卻控制不住神馬，大地燃起大火。",
+  stay:    "法厄同決定不去找父親。他留在<em>人間</em>，向母親克呂墨涅<em>學習</em>，成為德高望重的人。",
+  support: "在<em>人間</em>，當初嘲笑他的眾人，轉而<em>支持</em>法厄同。",
+  revenge: "法厄同在<em>人間</em>完成了<em>雪恥</em>。",
+};
+const ROUTE_HINTS = {
+  original: { title: "神話原本的故事", steps: [H.mock, H.seek, H.promise, H.crash,
+    "為了拯救世界，宙斯在<em>天空</em>用閃電<em>懲罰</em>法厄同，擊落太陽車。",
+    "法厄同墜落<em>人間</em>，<em>死亡</em>。"] },
+  prove: { title: "如果法厄同先學會駕駛", steps: [H.mock, H.seek, H.promise,
+    "這一次法厄同沒有急著出發。他在<em>天空</em>先向赫利歐斯<em>學習</em>怎麼控制神馬。",
+    "學成之後，法厄同獨自<em>駕駛太陽車</em>，在<em>天空</em>穩穩走完太陽的路線。",
+    "法厄同回到<em>人間</em>，向當初嘲笑他的眾人<em>雪恥</em>。"] },
+  patricide: { title: "如果父親反悔了", steps: [H.mock, H.seek, H.promise,
+    "可是赫利歐斯後悔了。他在<em>太陽神宮殿</em>收回承諾，<em>拒絕</em>讓法厄同駕車。",
+    "父親說話不算話，法厄同在<em>太陽神宮殿</em>憤怒地<em>攻擊</em>赫利歐斯。",
+    "赫利歐斯倒在<em>太陽神宮殿</em>，<em>死亡</em>。"] },
+  zeus: { title: "如果換宙斯來開太陽車", steps: [H.mock, H.seek, H.promise, H.crash,
+    "宙斯沒有用閃電，而是在<em>天空</em>親自從法厄同手上<em>接管</em>太陽車。可是他也駕馭不了，軌跡依然失序，引來了外星人。",
+    "外星人攻擊了駕駛者。宙斯在<em>天空</em><em>死亡</em>。"] },
+  punish: { title: "如果法厄同根本不去找父親", steps: [H.mock, H.seek, H.stay, H.support,
+    "法厄同看清了這些人，在<em>人間</em>毫不留情地<em>懲罰</em>眾人。", H.revenge] },
+  approval: { title: "德高望重之後，父親會怎麼想", steps: [H.mock, H.seek, H.stay, H.support,
+    "法厄同的事蹟傳到父親耳裡。赫利歐斯來到<em>人間</em>，給了法厄同<em>父親的認可</em>。", H.revenge] },
+};
+
+function setTarget(id) {
+  if (!ROUTE_HINTS[id]) return;
+  target = id;
+  renderGoals();
+  showHint();
+}
 
 function showHint() {
-  const next = LEVEL.endings.find(e => !collected.has(e.id));
-  openModal(`<div class="over">提 示</div>
-    <h2>${next ? "？？？" : "全部達成"}</h2>
-    <p>${next ? ENDING_SUB[next.id][1] : "六個結局都寫出來了！點左邊的結局圖鑑可以重看每一條故事。"}</p>
+  const h = ROUTE_HINTS[target], idx = LEVEL.endings.findIndex(e => e.id === target), done = collected.has(target);
+  const note = target === "original"
+    ? "粗體字是要用到的場景卡和動作卡。照著這 6 步排，就是神話原本的結局；想走別的結局，點左邊結局圖鑑的其他結局。"
+    : "粗體字是要用到的場景卡和動作卡。想換別的結局，點左邊結局圖鑑的其他結局。";
+  openModal(`<div class="over">提 示 ・ 結 局 ${ROM[idx]}</div>
+    <h2>${done ? LEVEL.endings[idx].title.replace("原型結局：", "") : "？？？"}</h2>
+    <p>${ENDING_SUB[target][1]}</p>
     <div class="why myth">
-      <h4>神話原本的故事</h4>
-      <ol>${MYTH_SUMMARY.map(t => `<li>${t}</li>`).join("")}</ol>
-      <div class="note">✦ 粗體字是要用到的場景卡和動作卡。照著這 6 步排，就是神話原本的結局；改掉其中一步，故事就會走向別的結局。</div>
+      <h4>${h.title}</h4>
+      <ol>${h.steps.map(t => `<li>${t}</li>`).join("")}</ol>
+      <div class="note">✦ ${note}</div>
     </div>
-    <div class="row"><button class="pill" onclick="closeModal()">知道了</button></div>`);
+    <div class="row">${done ? `<button class="pill ghostly" onclick="loadRoute('${target}');closeModal()">重看這條故事</button>` : ""}
+      <button class="pill" onclick="closeModal()">知道了</button></div>`);
 }
 
 function showMenu() {
