@@ -393,6 +393,22 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .mission{margin-top:16px;text-align:left;font-size:15px;line-height:1.8;padding:12px 16px;border:2px dashed var(--gold3);border-radius:12px;background:#fff7e0}
 .mission b{display:block;font:900 15px var(--serif);letter-spacing:.3em;color:var(--teal)}
 .mission em{font-style:normal;font-weight:900;color:var(--terra)}
+
+/* 神話原典 */
+.modal.myth{width:min(900px,94vw);max-height:90vh;overflow-y:auto;padding:30px 38px 22px;scrollbar-width:thin;scrollbar-color:var(--gold3) transparent}
+.mythpage h2{font-size:32px}
+.mythpage .src{font-size:13px;color:var(--ink2);margin-top:4px}
+.mythpage .mchap{text-align:left;margin-top:14px}
+.mythpage .mchap b{display:block;font:900 16px var(--serif);letter-spacing:.2em;color:var(--terra);border-bottom:1.5px dashed var(--gold3);padding-bottom:3px}
+.mythpage .mchap p{font-size:16px;line-height:1.95;margin-top:6px;text-indent:2em}
+.mythpage .sec{font:900 15px var(--serif);letter-spacing:.3em;color:var(--gold3);margin:20px 0 6px}
+.adapt{width:100%;border-collapse:collapse;text-align:left;font-size:14.5px;line-height:1.7}
+.adapt th{width:170px;font:900 14px var(--serif);letter-spacing:.05em;vertical-align:top;padding:8px 10px;color:var(--teal)}
+.adapt td{padding:8px 10px}
+.adapt tr{border-bottom:1px dashed var(--gold3)}
+.count .mythlink{cursor:pointer;color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+.count .mythlink.lock{color:var(--ink2);text-decoration:none}
+.modal p.small{font-size:13px;color:var(--ink2)}
 </style>
 </head>
 <body>
@@ -839,7 +855,7 @@ function renderGoals() {
       <div class="stamp">${ROM[i]}</div>
       <div><b>${done ? e.goal.replace(" 或 得到太陽神的認可", "").replace("殺死眾人", e.id === "approval" ? "父親的認可" : "懲罰眾人") : "？？？"}</b>
       <small>${done ? sub : hint}</small></div></div>`;
-  }).join("") + `<div class="count">已寫出 ${collected.size} / ${LEVEL.endings.length}</div>`;
+  }).join("") + `<div class="count">已寫出 ${collected.size} / ${LEVEL.endings.length}　<span class="mythlink ${mythUnlocked() ? "" : "lock"}" onclick="showMyth()">${mythUnlocked() ? "📜 神話原典" : "🔒 神話原典"}</span></div>`;
   $("title").textContent = ENDING_SUB[target][1];   // 上方題目＝目前選的結局的 if 線
   $("goals").insertAdjacentHTML("afterbegin", `<div class="goalsub">點一個結局設為題目，看這條路線的提示</div>`);
 }
@@ -1745,12 +1761,12 @@ const PAINTING = {
     ["sign",  "最下方的字", "「MICH·ANG·INV」意思是米開朗基羅設計，「N·BEATRIZET·LOTAR·RESTITVIT」意思是由洛林的貝阿特里澤刻製。"],
   ],
 };
-function paintingHTML() {
+function paintingHTML(heading = "你寫出了這幅畫裡的故事") {
   const z = PAINTING.zones;
   const set = k => `this.closest('.painting').querySelector('figure').dataset.z='${k}'`;
   return `<section class="painting">
     <div class="ptxt">
-      <h4>你寫出了這幅畫裡的故事</h4>
+      <h4>${heading}</h4>
       <p class="lead">〈法厄同的墜落〉原本是米開朗基羅在 1533 年畫的素描，送給好友 Tommaso de' Cavalieri；約 1545 年，法國版畫家尼古拉・貝阿特里澤（Nicolas Beatrizet）把它刻成了這幅版畫。故事出自古羅馬詩人奧維德的《變形記》。</p>
       <ul>${PAINTING.items.map(([k, h, t]) => `<li data-z="${k}" onmouseenter="${set(k)}" onclick="${set(k)}" onmouseleave="this.closest('.painting').querySelector('figure').dataset.z=''"><b>${h}</b>${t}</li>`).join("")}</ul>
       <p class="small">米開朗基羅把好幾個時間點畫在同一張紙上：上面是原因，中間是墜落，下面是家人的悲傷。把滑鼠移到上面的項目，右邊會框出它在畫裡的位置。</p>
@@ -1788,7 +1804,7 @@ function finaleHTML({ ending, isNew }) {
   if (ending) {
     verdict = `<div class="bigseal"><div class="k">${isNew ? "新 結 局" : "結 局"}</div><div class="n">${ending.title}</div></div>
       <p>已寫出 ${collected.size} / ${LEVEL.endings.length} 個結局${collected.size < LEVEL.endings.length ? "，換個排法，看看故事還能怎麼走。" : "，全部完成！"}</p>
-      ${ending.id === "original" ? paintingHTML() : ""}`;
+      ${ending.id === "original" ? paintingHTML() + `<div class="row"><button class="pill" onclick="showMyth()">📜 閱讀神話原典</button></div>` : ""}`;
   } else {
     const k = progressOf(target), total = ROUTES[target].length, n = nearestEnding(), w = wastedCount();
     const other = n.ending.id !== target && n.k > k
@@ -1842,11 +1858,55 @@ function showPrologue() {
     <div class="row"><button class="pill" onclick="closeModal()">開始寫故事</button></div>`, "prologue");
 }
 
+
+/* =====================================================================
+   神話原典：達成結局 I 之後解鎖
+   內容：完整神話故事（重述奧維德《變形記》卷一末～卷二）＋ B 的畫作介紹 ＋ 遊戲改編對照
+   ===================================================================== */
+const MYTH = [
+  ["身世", "法厄同是太陽神的兒子，母親是凡人女子克呂墨涅。有一天，宙斯的兒子厄帕福斯當眾取笑他：「你母親說什麼你都信，還真以為自己是太陽神的孩子？」法厄同又羞又氣，跑回家問母親。克呂墨涅舉起雙手對著太陽發誓：照亮世界的那位神，就是你的父親。如果不信，就自己去東方，到太陽升起的宮殿問他吧。"],
+  ["承諾", "法厄同一路往東，來到金碧輝煌的太陽宮殿。太陽神赫利歐斯摘下頭上刺眼的光芒，親切地抱住他：「你確實是我的兒子。為了讓你不再懷疑，你想要什麼都可以，我以冥河之名發誓。」對眾神來說，以冥河發的誓，是絕對不能收回的。"],
+  ["願望", "法厄同毫不猶豫：「讓我駕駛太陽車一天。」赫利歐斯立刻後悔了。他苦苦勸說：這條路又高又陡，神馬性子剛烈，連宙斯都駕馭不了，凡人更不可能。可是法厄同不肯改變心意，誓言又收不回來。父親只好替他抹上防火的油膏，再三叮嚀：別走太高也別走太低，抓緊韁繩，走中間的路。"],
+  ["失控", "天門一開，四匹神馬衝上天空。牠們很快就發現車上的人太輕、手太生，於是脫離軌道狂奔。太陽車時而衝到天頂，讓天空凍裂；時而貼近地面，讓森林起火、河流乾涸、山峰燃燒，大地被烤得龜裂。法厄同嚇得鬆開韁繩，連神馬的名字都想不起來。"],
+  ["閃電", "大地女神快被燒焦了，向眾神之王求救。宙斯召來眾神作證，若不出手，整個世界都會毀滅。他登上最高處，擲出一道閃電，擊中了法厄同。太陽車四分五裂，神馬掙脫韁繩，法厄同像一顆拖著火光的流星，從天上墜落。"],
+  ["之後", "法厄同掉進遙遠西方的厄利達諾斯河。河邊的仙女埋葬了他，在石碑上刻著：「這裡長眠著法厄同，他駕駛了父親的車；雖然沒能駕馭它，卻敗在一場偉大的冒險。」他的姊妹們日夜哭泣，最後變成了河邊的白楊樹，淚水化成琥珀；他的親人兼摯友庫克諾斯悲傷過度，變成了天鵝。太陽神傷心得不肯再駕車，直到眾神苦苦勸說，世界才重新有了白天。"],
+];
+const ADAPT = [
+  ["嘲笑法厄同的人", "原典是宙斯的兒子厄帕福斯一個人，遊戲改成「眾人」，讓故事後來可以發展出「眾人支持」「懲罰眾人」。"],
+  ["結局 I・原型結局", "最接近原典：駕車失控、宙斯用閃電擊落、法厄同墜落死亡。"],
+  ["結局 II・證明神力", "原典裡父親給了建議，但法厄同根本沒學會。遊戲問：如果他先向父親好好學習呢？"],
+  ["結局 III・弒父", "原典裡太陽神以冥河發誓，不能收回承諾。遊戲問：如果父親硬是反悔了呢？"],
+  ["結局 IV・宙斯死亡", "原典裡宙斯用閃電解決問題。遊戲問：如果宙斯親自接手駕車呢？「攻擊的外星人」是遊戲原創的設定。"],
+  ["結局 V、VI・以德立身", "原典裡法厄同一定要去找父親證明自己。遊戲問：如果他留在家鄉，靠自己贏得尊重呢？"],
+];
+const mythUnlocked = () => collected.has("original");
+
+function showMyth() {
+  if (!mythUnlocked()) {
+    openModal(`<div class="over">神 話 原 典</div><h2>🔒 尚未解鎖</h2>
+      <p>這一頁會揭曉法厄同原本的神話，也就是結局 I 的答案。<br>先寫出<b>結局 I</b>，就能在這裡讀到完整的故事。</p>
+      <p class="small">題目提示：${ENDING_SUB.original[1]}</p>
+      <div class="row"><button class="pill ghostly" onclick="setTarget('original')">把結局 I 設為題目</button>
+      <button class="pill" onclick="closeModal()">知道了</button></div>`);
+    return;
+  }
+  finaleOpen = null;
+  openModal(`<div class="mythpage">
+    <div class="over">神 話 原 典</div><h2>法厄同的故事</h2>
+    <p class="src">出自古羅馬詩人奧維德《變形記》卷一末到卷二。以下是白話重述。</p>
+    ${MYTH.map(([h, t], i) => `<section class="mchap"><b>${ROM[i]}　${h}</b><p>${t}</p></section>`).join("")}
+    ${paintingHTML("名畫裡的法厄同")}
+    <h4 class="sec">遊戲怎麼改編</h4>
+    <table class="adapt">${ADAPT.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join("")}</table>
+    <div class="row"><button class="pill" onclick="closeModal()">闔上書本</button></div></div>`, "myth");
+}
+
 function showMenu() {
   openModal(`<div class="over">選 單</div><h2>選單</h2>
     <div class="sub">開發用：一鍵擺好 A 的故事線</div>
     <div class="menu-list">${LEVEL.endings.map(e => `<button class="pill ghostly" onclick="loadRoute('${e.id}');closeModal()">${e.title.replace("原型結局：", "")}</button>`).join("")}</div>
     <div class="row"><button class="pill" onclick="showPrologue()">故事背景</button>
+    <button class="pill ${mythUnlocked() ? "" : "ghostly"}" onclick="showMyth()">${mythUnlocked() ? "📜" : "🔒"} 神話原典</button>
     <button class="pill" onclick="showFinale({ ending: result.endings[0] || null, isNew: false })">讀完整故事</button>
     <button class="pill" onclick="showAISettings()">AI 說書人設定</button></div>
     <div class="row"><button class="pill ghostly" onclick="collected=new Set();saveCollected();update();closeModal()">清除結局紀錄</button>
