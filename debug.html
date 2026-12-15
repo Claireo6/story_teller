@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>法厄同駕車｜規則引擎除錯頁</title>
+<!--
+  這是 B 用來測規則的「陽春版」頁面，不是正式遊戲畫面。
+  正式畫面由 C 做；C 只要跟這頁一樣呼叫 StoryEngine.evaluate / getAvailable 即可。
+  直接雙擊開啟就能用，不需要架伺服器。
+-->
+<style>
+  body { font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif; margin: 20px; color: #111; background: #fafafa; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: #555; font-size: 13px; margin-bottom: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  button { font: inherit; font-size: 13px; padding: 5px 10px; border: 1px solid #333; background: #fff; cursor: pointer; border-radius: 4px; }
+  button:hover { background: #eee; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .panel { border: 2px solid #222; background: #fff; padding: 10px; border-radius: 6px; }
+  .panel h2 { font-size: 14px; margin: 0 0 6px; }
+  .panel label { display: block; font-size: 12px; margin-top: 4px; }
+  .panel select { width: 100%; font: inherit; font-size: 13px; padding: 2px; }
+  .result { margin-top: 8px; font-size: 13px; min-height: 40px; padding: 6px; border-left: 4px solid #999; background: #f3f3f3; }
+  .s-ok { border-left: 6px solid #111; }
+  .s-nothing { border-left: 4px dashed #666; color: #444; }
+  .s-locked { border-left: 4px dotted #666; color: #444; }
+  .s-empty { color: #888; }
+  .tag { font-size: 11px; font-weight: bold; display: inline-block; border: 1px solid #333; padding: 0 4px; margin-right: 4px; border-radius: 3px; }
+  .meta { font-size: 11px; color: #333; margin-top: 4px; }
+  .event { font-size: 12px; font-weight: bold; margin-top: 4px; }
+  .side { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .box { border: 1px solid #333; background: #fff; padding: 10px; border-radius: 6px; font-size: 13px; }
+  .box h3 { font-size: 14px; margin: 0 0 6px; }
+  .goal { margin: 2px 0; }
+  code { font-size: 12px; }
+  @media (max-width: 800px) { .grid, .side { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<h1>法厄同駕車｜規則引擎除錯頁</h1>
+<div class="sub">選好每一格的角色、對象、場景、動作卡，下方會即時算出結果。還沒解鎖的選項會標「🔒」。</div>
+
+<div class="bar" id="presets"><button id="clear">清空 6 格</button></div>
+<div class="grid" id="grid"></div>
+
+<div class="side">
+  <div class="box"><h3>關卡題目</h3><div id="goals"></div></div>
+  <div class="box"><h3>最後狀態</h3><div id="final"></div></div>
+</div>
+
+<script src="level1.js"></script>
+<script src="engine.js"></script>
+<script>
+const L = LEVEL1, N = L.panelCount;
+const panels = Array.from({ length: N }, () => ({ actor: "", target: "", scene: "", action: "" }));
+
+const P = (actor, target, scene, action) => ({ actor, target: target || "", scene, action });
+const op = [P("眾人","法厄同","人間","嘲笑"), P("法厄同","克呂墨涅","人間","尋找")];
+const pr = P("赫利歐斯","法厄同","太陽神宮殿","承諾");
+const presets = {
+  "原型結局": [...op, pr, P("法厄同",null,"天空","駕駛太陽車"), P("宙斯","法厄同","天空","懲罰"), P("法厄同",null,"人間","死亡")],
+  "雪恥—證明神力": [...op, pr, P("法厄同","赫利歐斯","天空","學習"), P("法厄同",null,"天空","駕駛太陽車"), P("法厄同","眾人","人間","雪恥")],
+  "弒父": [...op, pr, P("赫利歐斯","法厄同","太陽神宮殿","拒絕"), P("法厄同","赫利歐斯","太陽神宮殿","攻擊"), P("赫利歐斯",null,"太陽神宮殿","死亡")],
+  "宙斯死亡": [...op, pr, P("法厄同",null,"天空","駕駛太陽車"), P("宙斯","法厄同","天空","接管"), P("宙斯",null,"天空","死亡")],
+  "雪恥—懲罰眾人": [...op, P("法厄同","克呂墨涅","人間","學習"), P("眾人","法厄同","人間","支持"), P("法厄同","眾人","人間","懲罰"), P("法厄同",null,"人間","雪恥")],
+  "雪恥—父親認可": [...op, P("法厄同","克呂墨涅","人間","學習"), P("眾人","法厄同","人間","支持"), P("赫利歐斯","法厄同","人間","父親的認可"), P("法厄同",null,"人間","雪恥")],
+};
+
+const bar = document.getElementById("presets");
+for (const name of Object.keys(presets)) {
+  const b = document.createElement("button");
+  b.textContent = "載入：" + name;
+  b.onclick = () => { presets[name].forEach((p, i) => Object.assign(panels[i], p)); render(); };
+  bar.appendChild(b);
+}
+document.getElementById("clear").onclick = () => { panels.forEach(p => Object.assign(p, { actor: "", target: "", scene: "", action: "" })); render(); };
+
+function select(list, value, lockedTest, onChange, allowEmptyLabel) {
+  const s = document.createElement("select");
+  const o0 = document.createElement("option"); o0.value = ""; o0.textContent = allowEmptyLabel; s.appendChild(o0);
+  for (const v of list) {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = (lockedTest && lockedTest(v) ? "🔒 " : "") + v;
+    if (v === value) o.selected = true;
+    s.appendChild(o);
+  }
+  s.onchange = () => onChange(s.value);
+  return s;
+}
+
+const statusLabel = { ok: "成立", nothing: "沒事發生", locked: "未解鎖", empty: "空格" };
+
+function render() {
+  // 把空字串轉成 null 再丟給引擎
+  const input = panels.map(p => p.actor || p.scene || p.action ? { actor: p.actor, target: p.target || null, scene: p.scene, action: p.action } : null);
+  const result = StoryEngine.evaluate(L, input);
+  const grid = document.getElementById("grid"); grid.innerHTML = "";
+
+  panels.forEach((p, i) => {
+    const av = StoryEngine.getAvailable(L, input, i);
+    const r = result.panels[i];
+    const d = document.createElement("div"); d.className = "panel";
+    d.innerHTML = `<h2>第 ${i + 1} 格</h2>`;
+    const add = (label, el) => { const l = document.createElement("label"); l.textContent = label; l.appendChild(el); d.appendChild(l); };
+    add("角色", select(L.characters, p.actor, v => !av.characters.includes(v), v => { p.actor = v; render(); }, "（選角色）"));
+    add("對象", select(L.characters, p.target, null, v => { p.target = v; render(); }, "（無對象）"));
+    add("場景", select(L.scenes, p.scene, v => !av.scenes.includes(v), v => { p.scene = v; render(); }, "（選場景）"));
+    const acts = p.actor ? av.actionsByCharacter[p.actor] || [] : [];
+    add("動作卡", select(L.actions, p.action, v => !acts.includes(v), v => { p.action = v; render(); }, "（選動作）"));
+
+    const res = document.createElement("div"); res.className = "result s-" + r.status;
+    res.innerHTML = `<span class="tag">${statusLabel[r.status]}</span>${r.text}`;
+    if (r.unlocked.length) res.innerHTML += `<div class="meta">解鎖：${r.unlocked.map(u => u.type === "scene" ? "場景「" + u.scene + "」" : u.who + "→「" + u.action + "」").join("、")}</div>`;
+    for (const e of r.events) res.innerHTML += `<div class="event">⚠ ${e.text}</div>`;
+    const moods = Object.entries(r.after.moods).map(([k, v]) => k + "：" + v).join("　");
+    res.innerHTML += `<div class="meta">表情：${moods}</div>`;
+    d.appendChild(res);
+    grid.appendChild(d);
+  });
+
+  document.getElementById("goals").innerHTML = L.goals.map(g => {
+    const e = result.endings.find(x => x.goal === g);
+    return `<div class="goal">${e ? "☑" : "☐"} ${g}${e ? `　→ ${e.title}（第 ${e.atPanel + 1} 格達成）` : ""}</div>`;
+  }).join("");
+  const f = result.final;
+  document.getElementById("final").innerHTML =
+    `<div>存活：${Object.entries(f.alive).map(([k, v]) => k + (v ? "" : "（死）")).join("、")}</div>` +
+    `<div>太陽車駕駛：${f.driver || "無"}　軌跡：${f.trajectoryAbnormal ? "異常" : "正常"}</div>` +
+    `<div class="meta">旗標：<code>${f.flags.join("、") || "（無）"}</code></div>`;
+}
+render();
+</script>
+</body>
+</html>
