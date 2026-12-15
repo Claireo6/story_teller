@@ -258,6 +258,39 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .why li em{font-style:normal;color:var(--terra);font-weight:700}
 .why .note{font-size:14px;color:var(--ink2);margin-top:10px}
 .cell .warnflag{cursor:help}
+
+/* =========================================================
+   格子裡直接顯示故事文字；沒觸發劇情的格子變灰；AI 旁白
+   ========================================================= */
+.cell{display:flex;flex-direction:column}
+.cell svg.art{height:168px;flex:none}
+.cell .zone{height:168px}
+.cell .warnflag{top:136px}
+.cap{height:auto;flex:1;justify-content:flex-start;padding:5px 12px 6px;gap:2px}
+.cap b{font-size:15px}
+.cap .story{font:400 12.5px/1.5 var(--kai);color:#4a3426;text-align:center;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cap .story.dim{color:var(--ink2);font-style:italic}
+.cap .story.warn{color:var(--terra);font-weight:700}
+.cap .story .ai{display:inline-block;font:700 10px var(--serif);letter-spacing:.1em;color:#fff;background:var(--teal);
+  border-radius:8px;padding:0 6px;margin-right:4px;vertical-align:1px}
+.cap .story.loading::after{content:"▌";animation:blink .8s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.cap .story.fresh{animation:inkIn .8s ease-out}
+@keyframes inkIn{from{opacity:0;filter:blur(3px)}}
+.cell.nothing svg.art{filter:saturate(.3) brightness(1.04)}
+.cell .nothingflag{position:absolute;left:50%;top:136px;transform:translateX(-50%);background:#e9dfc8;color:var(--ink2);border:2px solid var(--ink2);
+  border-radius:12px;padding:1px 10px;font:700 12px var(--serif);letter-spacing:.1em;white-space:nowrap}
+.tale .ainote{font-size:12px;color:var(--teal);margin-top:6px}
+
+/* AI 設定 */
+.form{text-align:left;margin-top:14px}
+.form label{display:block;font:700 14px var(--serif);letter-spacing:.1em;margin:12px 0 4px}
+.form input[type=text],.form input[type=password]{width:100%;font:15px var(--kai);padding:8px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--cream);color:var(--ink)}
+.form .hint{font-size:13px;color:var(--ink2);line-height:1.6;margin-top:4px}
+.form .hint a{color:var(--teal)}
+.form .check{display:flex;align-items:center;gap:8px;font:700 14px var(--serif);margin-top:14px}
+.form .result{margin-top:12px;padding:8px 12px;border-radius:10px;background:var(--cream);border:1.5px dashed var(--gold3);font-size:14px;min-height:40px}
 </style>
 </head>
 <body>
@@ -639,6 +672,24 @@ function cellArt(p, r) {
   return s;
 }
 
+// 格子下方的故事文字
+function storyHTML(p, r, i) {
+  if (r.status === "empty") {
+    const miss = [!p.scene && "場景", !p.actor && "主角", !p.action && "動作"].filter(Boolean);
+    return `<div class="story dim">還缺：${miss.join("、")}</div>`;
+  }
+  if (r.status === "locked") return `<div class="story warn">${r.text}</div>`;
+  if (needsNarration(r)) {
+    const n = narration(i), c = aiCache.get(aiKey(i));
+    const fresh = c && c.fresh ? (c.fresh = false, "fresh") : "";
+    if (n.kind === "loading") return `<div class="story dim loading">${n.text}</div>`;
+    return `<div class="story ${fresh}">${n.kind === "ai" ? `<span class="ai">AI</span>` : ""}${n.text}</div>`;
+  }
+  if (r.status === "nothing") return `<div class="story dim">${r.text}</div>`;
+  const ev = r.events.map(e => " " + e.text).join("");
+  return `<div class="story">${r.text}${ev}</div>`;
+}
+
 function capHTML(p) {
   const q = x => x ? x : `<span class="q">？</span>`;
   return `${q(p.actor)}<em>${q(p.action)}</em>${p.target || ""}`;
@@ -666,14 +717,15 @@ function renderBoard() {
         ${zones}
       </div>`;
 
-    const warn = r.status === "locked" ? `<div class="warnflag" title="點一下看原因">尚未解鎖 ？</div>` : "";
+    const warn = r.status === "locked" ? `<div class="warnflag" title="點一下看原因">尚未解鎖 ？</div>`
+      : r.status === "nothing" ? `<div class="nothingflag">沒有觸發劇情</div>` : "";
     const mark = ending ? `<div class="endmark">終幕 · ${ending.goal.split(" 或 ")[0]}</div>` : "";
     return `
-      <div class="cell slot ${i === sel ? "sel" : ""} ${r.status === "locked" ? "warn" : ""}" data-panel="${i}" data-field="scene" data-accept="scene">
+      <div class="cell slot ${i === sel ? "sel" : ""} ${r.status === "locked" ? "warn" : ""} ${r.status === "nothing" ? "nothing" : ""}" data-panel="${i}" data-field="scene" data-accept="scene">
         <svg class="art" viewBox="0 0 330 200" preserveAspectRatio="xMidYMid slice">${cellArt(p, r)}</svg>
         <div class="num">${ROM[i]}</div>
         ${zones}${warn}${mark}
-        <div class="cap"><b>${capHTML(p)}</b><small>✦ ${p.scene || "未選場景"} ✦</small></div>
+        <div class="cap"><b>${capHTML(p)}</b>${storyHTML(p, r, i)}</div>
       </div>`;
   }).join("");
 }
@@ -706,8 +758,14 @@ function renderSide() {
   const un = ending ? `—— 終幕：${ending.title} ——`
     : r.unlocked.length ? "解鎖 ▸ " + r.unlocked.map(u => u.type === "scene" ? u.scene : `${u.who}「${u.action}」`).join("、")
     : r.status === "locked" ? "▸ 點畫格上的「尚未解鎖」看原因" : "";
+  let body = r.text + ev, note = "";
+  if (needsNarration(r)) {
+    const n = narration(sel);
+    body = n.kind === "loading" ? "說書人正在構思……" : n.text;
+    note = `<div class="ainote">✦ ${n.kind === "ai" ? "AI 旁白" : "旁白"}：這一格沒有觸發主線劇情，不影響結局</div>`;
+  }
   $("tale").innerHTML = `<div class="n">${ROM[sel]}</div><div class="c">${capHTML(p)}</div>
-    <p>${r.text}${ev}</p>${un ? `<div class="u">${un}</div>` : ""}`;
+    <p>${body}</p>${note}${un ? `<div class="u">${un}</div>` : ""}`;
 }
 
 function sceneCard(name, locked, used) {
@@ -765,6 +823,7 @@ function update() {
     if (isNew) justDone = fresh.id;
     setTimeout(() => showEnding(fresh, isNew), 800);
   }
+  requestNarrations();
   renderBoard(); renderGoals(); renderSide(); renderTray();
   if (lockCheck !== null && result.panels[lockCheck].status === "locked") {
     const i = lockCheck; setTimeout(() => showLockInfo(i), 350);
@@ -909,6 +968,174 @@ function loadRoute(id) {
   update();
 }
 
+
+
+/* =====================================================================
+   AI 說書人（GenAI）
+   引擎判定「什麼事都沒有發生」的格子，請 LLM 寫一句旁白。
+   只是旁白：不改變引擎的狀態、解鎖和結局，過關判定仍然完全由 B 的引擎決定。
+   沒有設定金鑰或呼叫失敗時，改用下面的模板句子，遊戲照樣能玩。
+   ===================================================================== */
+const AI_DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const AI = {
+  key: lsGet("ai-key", ""),
+  model: lsGet("ai-model", AI_DEFAULT_MODEL),
+  enabled: lsGet("ai-enabled", "1") === "1",
+};
+function lsGet(k, d) { try { return localStorage.getItem("phaethon-" + k) ?? d; } catch { return d; } }
+function lsSet(k, v) { try { localStorage.setItem("phaethon-" + k, v); } catch {} }
+
+const CHAR_BIO = {
+  "法厄同": "太陽神赫利歐斯與凡人克呂墨涅之子，被眾人嘲笑，渴望證明自己的身分，個性衝動",
+  "赫利歐斯": "太陽神，每天駕駛太陽車橫越天空，疼愛兒子但擔心他的安危",
+  "克呂墨涅": "法厄同的凡人母親，溫柔而有智慧",
+  "宙斯": "眾神之王，維護天地秩序，脾氣火爆",
+  "眾人": "人間的一群人，愛嘲笑法厄同、容易隨波逐流",
+};
+
+// 沒有 AI 時的模板句子
+const TEMPLATE = {
+  "嘲笑": ["$a對著$t指指點點地嘲笑，但$t根本懶得理會。", "$a自顧自地大笑，四周卻一片安靜。"],
+  "尋找": ["$a在$s到處尋找$t，最後只換來一陣沉默。", "$a在$s四處張望，卻不知道自己該找什麼。"],
+  "承諾": ["$a對$t許下承諾，但這句話很快就被風吹散了。", "$a對著空氣許下承諾，沒有人聽見。"],
+  "支持": ["$a為$t加油打氣，$t有點不知所措。", "$a揮著手大喊加油，卻不知道在替誰打氣。"],
+  "拒絕": ["$a冷冷地拒絕了$t，兩人不歡而散。", "$a搖了搖頭，拒絕了根本沒人提出的請求。"],
+  "學習": ["$a想向$t學點什麼，卻聽得一頭霧水。", "$a翻開書本苦讀，可惜一個字也沒讀進去。"],
+  "駕駛太陽車": ["$a想帶著$t駕駛太陽車，卻連車在哪裡都不知道。", "$a想駕駛太陽車，卻連車在哪裡都不知道。"],
+  "懲罰": ["$a舉起手想懲罰$t，最後還是放下了。", "$a氣得想懲罰誰，卻找不到對象。"],
+  "攻擊": ["$a作勢要攻擊$t，卻遲遲沒有出手。", "$a對著空氣揮拳，嚇跑了一隻鳥。"],
+  "死亡": ["$a假裝倒下，過了一會兒又爬了起來。", "$a假裝倒下，過了一會兒又爬了起來。"],
+  "雪恥": ["$a想向$t討回公道，但還沒有人真正看得起他。", "$a想要雪恥，但還沒有人真正看得起他。"],
+  "父親的認可": ["$a對$t點了點頭，但這份認可似乎還太早了。", "$a對著遠方點了點頭，沒有人看見。"],
+  "接管": ["$a想從$t手上接管太陽車，可是現在根本沒人在駕駛。", "$a想接管太陽車，可是現在根本沒人在駕駛。"],
+};
+function templateText(p) {
+  const pair = TEMPLATE[p.action] || ["$a對$t做了些什麼，但什麼事也沒發生。", "$a在$s發呆，什麼事也沒發生。"];
+  return pair[p.target ? 0 : 1].replaceAll("$a", p.actor).replaceAll("$t", p.target || "").replaceAll("$s", p.scene);
+}
+
+const aiCache = new Map();   // 前 i 格的內容（JSON）→ { status: loading | done | error, text }
+const aiKey = i => JSON.stringify(enginePanels().slice(0, i + 1));
+const needsNarration = r => r.status === "nothing" && r.text === "什麼事都沒有發生。";
+
+// 這一格要顯示的旁白：{ text, kind: ai | loading | template }
+function narration(i) {
+  const p = panels[i];
+  if (!AI.enabled || !AI.key) return { text: templateText(p), kind: "template" };
+  const c = aiCache.get(aiKey(i));
+  if (!c || c.status === "loading") return { text: "說書人正在構思", kind: "loading" };
+  if (c.status === "error") return { text: templateText(p), kind: "template" };
+  return { text: c.text, kind: "ai" };
+}
+
+function buildPrompt(i) {
+  const p = panels[i];
+  const before = i > 0 ? result.panels[i - 1].after : { moods: LEVEL.initial.moods, alive: Object.fromEntries(LEVEL.characters.map(c => [c, true])) };
+  const story = [];
+  for (let j = 0; j < i; j++) {
+    const r = result.panels[j];
+    if (r.status === "ok") story.push(`第${j + 1}格：${r.text}`);
+    else if (needsNarration(r)) { const n = narration(j); if (n.kind === "ai") story.push(`第${j + 1}格（小插曲）：${n.text}`); }
+  }
+  const status = LEVEL.characters.map(c => `${c}：${before.alive[c] === false ? "已死亡" : before.moods[c] || "平靜"}`).join("、");
+  return `【角色】
+${LEVEL.characters.map(c => `- ${c}：${CHAR_BIO[c]}`).join("\n")}
+
+【目前為止的故事】
+${story.length ? story.join("\n") : "（故事才剛開始）"}
+
+【角色目前的狀態】
+${status}
+
+【這一格】
+場景：${p.scene}
+主角：${p.actor}
+動作：${p.action}
+對象：${p.target || "（無）"}
+
+請為這一格寫旁白。`;
+}
+
+const SYSTEM_PROMPT = `你是一本希臘神話繪本的說書人。玩家用卡牌排出六格漫畫，每格是「場景＋主角＋動作＋對象」。
+這一格的組合沒有觸發主線劇情，請替它寫一句旁白，描寫一段小插曲或角色的反應。
+規則：
+1. 使用繁體中文，20～40 個字，一到兩句。只輸出旁白本身，不要引號、標題或解釋。
+2. 這只是小插曲：不能讓任何角色死亡、受重傷、獲得能力或解開身世，也不能改變故事走向。
+3. 依照角色個性和目前狀態寫出合理的反應，可以帶一點幽默。
+4. 已經死亡的角色不能行動或說話。
+5. 內容適合所有年齡，不描寫血腥細節。`;
+
+async function callGemini(prompt, system = SYSTEM_PROMPT) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(AI.model)}:generateContent`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": AI.key },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.9, maxOutputTokens: 400 },
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data.error && data.error.message) || "HTTP " + res.status);
+  const text = (data.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").trim();
+  if (!text) throw new Error("模型沒有回傳文字");
+  return text.replace(/^["「『]|["」』]$/g, "").split("\n")[0].trim();
+}
+
+// update() 之後呼叫：替需要旁白、還沒有快取的格子送出請求
+function requestNarrations() {
+  if (!AI.enabled || !AI.key) return;
+  result.panels.forEach((r, i) => {
+    if (!needsNarration(r)) return;
+    const k = aiKey(i);
+    if (aiCache.has(k)) return;
+    aiCache.set(k, { status: "loading" });
+    callGemini(buildPrompt(i))
+      .then(text => aiCache.set(k, { status: "done", text, fresh: true }))
+      .catch(err => { aiCache.set(k, { status: "error", error: String(err.message || err) }); console.warn("AI 旁白失敗：", err); })
+      .finally(() => { if (panels.some((_, j) => aiKey(j) === k)) { renderBoard(); renderSide(); } });
+  });
+}
+
+function showAISettings() {
+  openModal(`<div class="over">A I 說 書 人</div><h2>旁白設定</h2>
+    <div class="form">
+      <div class="hint">當你擺出劇本裡沒有的組合，AI 會即時寫一句旁白。它只是旁白，不會影響解鎖和結局。</div>
+      <label>Gemini API 金鑰</label>
+      <input type="password" id="ai-key" value="${AI.key}" placeholder="貼上你的 API 金鑰">
+      <div class="hint">到 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> 免費申請。金鑰只會存在這台電腦的瀏覽器裡，不會上傳到其他地方。</div>
+      <label>模型</label>
+      <input type="text" id="ai-model" value="${AI.model}">
+      <div class="check"><input type="checkbox" id="ai-enabled" ${AI.enabled ? "checked" : ""}> 啟用 AI 旁白（關閉時使用內建的模板句子）</div>
+      <div class="result" id="ai-result">尚未測試</div>
+    </div>
+    <div class="row">
+      <button class="pill ghostly" onclick="testAI()">測試連線</button>
+      <button class="pill" onclick="saveAI()">儲存</button>
+    </div>`);
+}
+function readAIForm() {
+  AI.key = $("ai-key").value.trim();
+  AI.model = $("ai-model").value.trim() || AI_DEFAULT_MODEL;
+  AI.enabled = $("ai-enabled").checked;
+}
+async function testAI() {
+  readAIForm();
+  const out = $("ai-result");
+  if (!AI.key) { out.textContent = "請先貼上金鑰。"; return; }
+  out.textContent = "連線中……";
+  try {
+    const t = await callGemini("場景：人間\n主角：宙斯\n動作：嘲笑\n對象：克呂墨涅\n請為這一格寫旁白。");
+    out.textContent = "✓ 成功：" + t;
+  } catch (e) { out.textContent = "✗ 失敗：" + e.message; }
+}
+function saveAI() {
+  readAIForm();
+  lsSet("ai-key", AI.key); lsSet("ai-model", AI.model); lsSet("ai-enabled", AI.enabled ? "1" : "0");
+  for (const [k, v] of aiCache) if (v.status === "error") aiCache.delete(k);   // 改設定後重試失敗的
+  closeModal(); update();
+}
 
 /* =====================================================================
    尚未解鎖：告訴玩家原因和解鎖方式
@@ -1065,9 +1292,10 @@ function showHint() {
 }
 
 function showMenu() {
-  openModal(`<div class="over">選 單</div><h2>開發用</h2>
-    <div class="sub">一鍵擺好 A 的故事線</div>
+  openModal(`<div class="over">選 單</div><h2>選單</h2>
+    <div class="sub">開發用：一鍵擺好 A 的故事線</div>
     <div class="menu-list">${LEVEL.endings.map(e => `<button class="pill ghostly" onclick="loadRoute('${e.id}');closeModal()">${e.title.replace("原型結局：", "")}</button>`).join("")}</div>
+    <div class="row"><button class="pill" onclick="showAISettings()">AI 說書人設定</button></div>
     <div class="row"><button class="pill ghostly" onclick="collected=new Set();saveCollected();update();closeModal()">清除結局紀錄</button>
     <button class="pill" onclick="closeModal()">關閉</button></div>`);
 }
