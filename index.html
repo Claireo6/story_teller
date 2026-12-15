@@ -175,7 +175,30 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .goal{padding:5px 8px;margin:3px 0}
 .goal small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 .count{margin-top:8px;text-align:center;font:700 13px var(--serif);letter-spacing:.2em;color:var(--gold3)}
-.tale p{max-height:72px;overflow:hidden}
+.tale{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--gold3) transparent}
+.tale p{max-height:none;overflow:visible}
+.tale .u{position:static;margin-top:8px}
+.tale::-webkit-scrollbar{width:6px}.tale::-webkit-scrollbar-thumb{background:var(--gold3);border-radius:3px}
+
+/* 放好一格後跳出的故事卡 */
+.modal.story{width:min(640px,92vw);padding:26px 30px 20px;cursor:pointer}
+.storycard .bigart{display:block;width:100%;height:auto;aspect-ratio:330/200;border:2.5px solid var(--ink);border-radius:10px;
+  box-shadow:0 0 0 3px var(--cream),0 0 0 4.5px var(--gold);margin:10px 0 12px}
+.storycard h3{font:700 22px var(--serif);letter-spacing:.14em}
+.storycard h3 em{font-style:normal;color:var(--terra);margin:0 .35em;padding:0 .35em;border-left:1.5px solid var(--gold3);border-right:1.5px solid var(--gold3)}
+.storycard h3 .q{color:#c4ab80}
+.storycard .scn{font-size:13px;color:var(--teal);letter-spacing:.1em}
+.storycard .txt{font-size:18px;line-height:1.8;margin-top:10px;text-align:left}
+.storycard .txt.dim{color:var(--ink2)}
+.storycard .txt .ev{display:block;color:var(--plum);font-weight:700;margin-top:4px}
+.storycard .ainote{font-size:13px;color:var(--teal);margin-top:6px;text-align:left}
+.storycard .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px}
+.storycard .chips span{font:700 13px var(--serif);padding:3px 12px;border-radius:14px;background:var(--teal);color:#fff;border:2px solid var(--ink);animation:chipIn .5s ease-out backwards}
+.storycard .chips span:nth-child(2){animation-delay:.08s}.storycard .chips span:nth-child(3){animation-delay:.16s}.storycard .chips span:nth-child(4){animation-delay:.24s}
+@keyframes chipIn{from{transform:scale(.4);opacity:0}}
+.storycard .fin{margin-top:12px;font:900 16px var(--serif);letter-spacing:.3em;color:var(--terra)}
+.storycard .tapnote{margin-top:14px;font-size:13px;color:var(--ink2);letter-spacing:.2em;animation:breathe 1.8s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.35}}
 .tale .ev{color:var(--plum);font-weight:700}
 .card.fresh{animation:glowUp 1.8s ease-out}
 @keyframes glowUp{0%{box-shadow:inset 0 0 0 3px var(--cream),inset 0 0 0 4.5px var(--gold),0 0 0 0 #ffd95e}
@@ -816,6 +839,18 @@ function update() {
   avail = StoryEngine.getAvailable(LEVEL, input, N);
   justDone = null;
 
+  // 剛放卡的格子：尚未解鎖 → 說明視窗；擺滿了而且內容有變 → 故事卡
+  let story = null, lock = null;
+  if (lockCheck !== null) {
+    const r = result.panels[lockCheck];
+    if (r.status === "locked") lock = lockCheck;
+    else if (r.status === "ok" || r.status === "nothing") {
+      const sig = JSON.stringify(panels[lockCheck]);
+      if (shownSig[lockCheck] !== sig) { shownSig[lockCheck] = sig; story = lockCheck; }
+    }
+  }
+  lockCheck = null;
+
   const ids = new Set(result.endings.map(e => e.id));
   const fresh = result.endings.find(e => !prevEndings.has(e.id));
   prevEndings = ids;
@@ -823,16 +858,18 @@ function update() {
     const isNew = !collected.has(fresh.id);
     collected.add(fresh.id); saveCollected();
     if (isNew) justDone = fresh.id;
-    setTimeout(() => showEnding(fresh, isNew), 800);
+    if (story !== null) pendingEnding = [fresh, isNew];        // 先看故事卡，關掉後才跳結局
+    else setTimeout(() => showEnding(fresh, isNew), 800);
   }
   requestNarrations();
   renderBoard(); renderGoals(); renderSide(); renderTray();
-  if (lockCheck !== null && result.panels[lockCheck].status === "locked") {
-    const i = lockCheck; setTimeout(() => showLockInfo(i), 350);
-  }
-  lockCheck = null;
+  if (lock !== null) setTimeout(() => showLockInfo(lock), 350);
+  if (story !== null) setTimeout(() => showStory(story), 300);
 }
-let lockCheck = null;   // 剛放卡的格子，update 後檢查要不要跳「尚未解鎖」說明
+let lockCheck = null;      // 剛放卡的格子
+let shownSig = [];         // 每一格上次跳故事卡時的內容，沒變就不重複跳
+let pendingEnding = null;  // 等故事卡關掉後才顯示的結局
+let storyOpen = null;      // 目前故事卡顯示的是第幾格
 
 /* =====================================================================
    拖放：pointer 事件，滑鼠和觸控都能用
@@ -966,6 +1003,7 @@ function loadRoute(id) {
   const route = ROUTES[id]; if (!route) return;
   panels = route.map(([actor, target, scene, action]) => ({ actor, target, scene, action }));
   prevEndings = new Set([id]);   // 重看不再跳彈窗
+  shownSig = panels.map(p => JSON.stringify(p));
   sel = N - 1;
   update();
 }
@@ -1141,7 +1179,10 @@ function requestNarrations() {
     callLLM(buildPrompt(i))
       .then(text => aiCache.set(k, { status: "done", text, fresh: true }))
       .catch(err => { aiCache.set(k, { status: "error", error: String(err.message || err) }); console.warn("AI 旁白失敗：", err); })
-      .finally(() => { if (panels.some((_, j) => aiKey(j) === k)) { renderBoard(); renderSide(); } });
+      .finally(() => {
+        if (panels.some((_, j) => aiKey(j) === k)) { renderBoard(); renderSide(); }
+        if (storyOpen !== null && aiKey(storyOpen) === k) $("modal").innerHTML = storyCardHTML(storyOpen);
+      });
   });
 }
 
@@ -1343,9 +1384,47 @@ $("btn-to-intro").onclick = () => showScreen("intro");
 /* =====================================================================
    彈出畫面：封面、結局、選單、提示
    ===================================================================== */
-function openModal(html) { $("modal").innerHTML = html; $("overlay").classList.add("show"); }
-function closeModal() { $("overlay").classList.remove("show"); }
-$("overlay").addEventListener("click", e => { if (e.target.id === "overlay") closeModal(); });
+function openModal(html, cls = "") {
+  $("modal").className = "modal " + cls;
+  $("modal").innerHTML = html;
+  $("overlay").classList.add("show");
+}
+function closeModal() {
+  $("overlay").classList.remove("show");
+  storyOpen = null;
+  if (pendingEnding) { const [e, isNew] = pendingEnding; pendingEnding = null; setTimeout(() => showEnding(e, isNew), 250); }
+}
+// 故事卡：點畫面任何地方都關閉；其他視窗：點外面才關閉
+$("overlay").addEventListener("click", e => {
+  if (e.target.id === "overlay" || $("modal").classList.contains("story")) closeModal();
+});
+
+function storyCardHTML(i) {
+  const p = panels[i], r = result.panels[i];
+  let txt = r.text, dim = "", note = "";
+  if (needsNarration(r)) {
+    const n = narration(i);
+    txt = n.kind === "loading" ? "說書人正在構思……" : n.text;
+    dim = n.kind === "loading" ? "dim" : "";
+    note = `<div class="ainote">✦ ${n.kind === "ai" ? "AI 旁白" : "旁白"}：這一格沒有觸發主線劇情，不影響結局</div>`;
+  } else if (r.status === "nothing") dim = "dim";
+  const ev = r.events.map(e => `<span class="ev">✦ ${e.text}</span>`).join("");
+  const chips = r.unlocked.map(u => `<span>解鎖 ▸ ${u.type === "scene" ? "場景「" + u.scene + "」" : u.who + "「" + u.action + "」"}</span>`).join("");
+  const ending = result.endings.find(e => e.atPanel === i);
+  return `<div class="storycard">
+    <div class="over">第 ${ROM[i]} 格</div>
+    <svg class="bigart" viewBox="0 0 330 200" preserveAspectRatio="xMidYMid slice">${cellArt(p, r)}</svg>
+    <h3>${capHTML(p)}</h3><div class="scn">✦ ${p.scene} ✦</div>
+    <div class="txt ${dim}">${txt}${ev}</div>${note}
+    ${chips ? `<div class="chips">${chips}</div>` : ""}
+    ${ending ? `<div class="fin">—— 終幕 ——</div>` : ""}
+    <div class="tapnote">點任意處繼續</div></div>`;
+}
+function showStory(i) {
+  if ($("overlay").classList.contains("show")) return;   // 已經有別的視窗開著就不蓋掉
+  storyOpen = i;
+  openModal(storyCardHTML(i), "story");
+}
 
 function showEnding(e, isNew) {
   openModal(`<div class="bigseal"><div class="k">${isNew ? "新 結 局" : "終 幕"}</div><div class="n">${e.title}</div></div>
@@ -1371,7 +1450,7 @@ function showMenu() {
     <button class="pill" onclick="closeModal()">關閉</button></div>`);
 }
 
-function resetBoard() { panels = emptyPanels(); sel = 0; prevKeys = null; prevEndings = new Set(); update(); }
+function resetBoard() { panels = emptyPanels(); shownSig = []; sel = 0; prevKeys = null; prevEndings = new Set(); update(); }
 
 $("btn-back").onclick = () => showScreen("units");
 $("btn-reset").onclick = resetBoard;
