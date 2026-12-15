@@ -126,31 +126,31 @@
     const base = { index, panel: p, ruleId: null, unlocked: [], events: [] };
 
     if (!p.actor || !p.scene || !p.action) {
-      return Object.assign(base, { status: "empty", text: "（這一格還沒擺滿：需要角色、場景和動作卡）" });
+      return Object.assign(base, { status: "empty", reason: "empty", text: "（這一格還沒擺滿：需要角色、場景和動作卡）" });
     }
     if (p.target && p.target === p.actor) {
-      return Object.assign(base, { status: "nothing", text: "角色不能把自己當成對象。" });
+      return Object.assign(base, { status: "nothing", reason: "self-target", text: "角色不能把自己當成對象。" });
     }
     if (!state.scenes.has(p.scene)) {
-      return Object.assign(base, { status: "locked", text: "「" + p.scene + "」場景還沒解鎖。" });
+      return Object.assign(base, { status: "locked", reason: "scene-locked", text: "「" + p.scene + "」場景還沒解鎖。" });
     }
     if (!state.unlocks.has(key(p.actor, p.action))) {
-      return Object.assign(base, { status: "locked", text: p.actor + " 還不能使用「" + p.action + "」。" });
+      return Object.assign(base, { status: "locked", reason: "action-locked", text: p.actor + " 還不能使用「" + p.action + "」。" });
     }
     if (!state.alive[p.actor]) {
-      return Object.assign(base, { status: "nothing", text: p.actor + " 已經死了，什麼也做不了。" });
+      return Object.assign(base, { status: "nothing", reason: "actor-dead", text: p.actor + " 已經死了，什麼也做不了。" });
     }
     if (p.target && !state.alive[p.target]) {
-      return Object.assign(base, { status: "nothing", text: p.target + " 已經死了。" });
+      return Object.assign(base, { status: "nothing", reason: "target-dead", text: p.target + " 已經死了。" });
     }
 
     const rule = findRule(level, state, p);
     if (!rule) {
-      return Object.assign(base, { status: "nothing", text: "什麼事都沒有發生。" });
+      return Object.assign(base, { status: "nothing", reason: "no-rule", text: "什麼事都沒有發生。" });
     }
     const vars = { actor: p.actor, target: p.target || "" };
     applyEffects(state, rule.effects, vars, index, base.unlocked);
-    return Object.assign(base, { status: "ok", ruleId: rule.id, text: fill(rule.text, vars) });
+    return Object.assign(base, { status: "ok", reason: "rule", ruleId: rule.id, text: fill(rule.text, vars) });
   }
 
   // ---------- 對外函式 ----------
@@ -165,6 +165,15 @@
    *   final: 最後的狀態快照
    * }
    * status："ok" 規則成立｜"nothing" 卡可用但沒事發生｜"locked" 用到還沒解鎖的卡｜"empty" 空格
+ * reason：status 的細分原因，給介面判斷用（不要用 text 判斷，text 之後可能會改字）
+ *   "rule"          符合規則（status = ok）
+ *   "no-rule"       卡都能用、角色都活著，但沒有符合的規則（status = nothing）← AI 旁白只處理這種
+ *   "self-target"   對象是自己（nothing）
+ *   "actor-dead"    主角已經死了（nothing）
+ *   "target-dead"   對象已經死了（nothing）
+ *   "scene-locked"  場景還沒解鎖（locked）
+ *   "action-locked" 這個角色還不能用這張動作卡（locked）
+ *   "empty"         這一格還沒擺滿（empty）
    */
   function evaluate(level, panels) {
     const state = createState(level);

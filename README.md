@@ -51,6 +51,8 @@
 const result = StoryEngine.evaluate(LEVEL1, panels);
 
 result.panels[i].status    // "ok" | "nothing" | "locked" | "empty"
+result.panels[i].reason    // 細分原因："rule" | "no-rule" | "self-target" | "actor-dead" | "target-dead" | "scene-locked" | "action-locked" | "empty"
+                           // 介面要判斷情況時請用 reason，不要比對 text（text 之後可能改字）
 result.panels[i].text      // 這一格要顯示的旁白
 result.panels[i].unlocked  // 這一格新解鎖的卡，可以做「解鎖！」的提示
 result.panels[i].events    // 被動事件（外星人），可以做特效

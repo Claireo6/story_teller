@@ -137,3 +137,33 @@ test("空格不會讓程式出錯", () => {
   assert.equal(r.panels[1].status, "ok");
   assert.equal(r.panels.length, 6);
 });
+
+test("reason 欄位：每種情況都回傳正確的原因", () => {
+  const cases = [
+    [[P("眾人", "法厄同", "人間", "嘲笑")], 0, "ok", "rule"],
+    [[P("眾人", "克呂墨涅", "人間", "嘲笑")], 0, "nothing", "no-rule"],
+    [[P("眾人", "眾人", "人間", "嘲笑")], 0, "nothing", "self-target"],
+    [[P("赫利歐斯", "法厄同", "太陽神宮殿", "承諾")], 0, "locked", "scene-locked"],
+    [[P("法厄同", "眾人", "人間", "攻擊")], 0, "locked", "action-locked"],
+    [[{ actor: "眾人", scene: "人間" }], 0, "empty", "empty"],
+    [[null], 0, "empty", "empty"],
+  ];
+  for (const [panels, i, status, reason] of cases) {
+    const r = evaluate(LEVEL1, panels).panels[i];
+    assert.equal(r.status, status, JSON.stringify(panels));
+    assert.equal(r.reason, reason, JSON.stringify(panels));
+  }
+  // 主角、對象已經死亡
+  const dead = [P("眾人", "法厄同", "人間", "嘲笑"), P("法厄同", "克呂墨涅", "人間", "尋找"),
+    P("赫利歐斯", "法厄同", "太陽神宮殿", "承諾"), P("赫利歐斯", "法厄同", "太陽神宮殿", "拒絕"),
+    P("法厄同", "赫利歐斯", "太陽神宮殿", "攻擊"), P("赫利歐斯", null, "太陽神宮殿", "死亡")];
+  const L7 = { ...LEVEL1, panelCount: 8 };
+  const r1 = evaluate(L7, [...dead, P("赫利歐斯", "法厄同", "太陽神宮殿", "承諾"), P("法厄同", "赫利歐斯", "太陽神宮殿", "攻擊")]);
+  assert.equal(r1.panels[6].reason, "actor-dead");
+  assert.equal(r1.panels[7].reason, "target-dead");
+});
+
+test("A 的 6 條故事線每一格的 reason 都是 rule", () => {
+  for (const panels of Object.values(stories))
+    evaluate(LEVEL1, panels).panels.forEach(p => assert.equal(p.reason, "rule"));
+});

@@ -186,6 +186,8 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 
 .overlay{position:fixed;inset:0;z-index:500;display:none;align-items:center;justify-content:center;background:#1c120dcc}
 .overlay.show{display:flex}
+.overlay .modal{max-height:92vh;overflow-y:auto}
+.modal:has(.why.myth){width:min(680px,92vw)}
 .modal{position:relative;width:min(520px,90vw);background:linear-gradient(#fbf1d6,#f1e0b8);border:2.5px solid var(--ink);border-radius:18px;
   box-shadow:inset 0 0 0 5px var(--cream),inset 0 0 0 6.5px var(--gold),0 30px 70px #000a;padding:34px 34px 28px;text-align:center;animation:rise .4s ease-out}
 @keyframes rise{from{transform:translateY(24px);opacity:0}}
@@ -257,6 +259,9 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .why li{padding:6px 12px;margin:5px 0;border-radius:10px;background:var(--cream);border:1.5px dashed var(--gold3)}
 .why li em{font-style:normal;color:var(--terra);font-weight:700}
 .why .note{font-size:14px;color:var(--ink2);margin-top:10px}
+.why.myth ol{margin:4px 0 0;padding-left:1.6em}
+.why.myth li{padding:3px 4px;margin:2px 0;background:none;border:0;border-radius:0}
+.why.myth li em{font-style:normal;font-weight:900;color:var(--terra)}
 .cell .warnflag{cursor:help}
 
 /* =========================================================
@@ -1016,7 +1021,7 @@ function templateText(p) {
 
 const aiCache = new Map();   // 前 i 格的內容（JSON）→ { status: loading | done | error, text }
 const aiKey = i => JSON.stringify(enginePanels().slice(0, i + 1));
-const needsNarration = r => r.status === "nothing" && r.text === "什麼事都沒有發生。";
+const needsNarration = r => r.reason === "no-rule";   // 引擎的 reason 欄位：卡都能用但沒有符合的規則
 
 // 這一格要顯示的旁白：{ text, kind: ai | loading | template }
 function narration(i) {
@@ -1283,11 +1288,26 @@ function showEnding(e, isNew) {
     <button class="pill" onclick="resetBoard();closeModal()">重新開始</button></div>`);
 }
 
+// 提示裡的神話摘要：照奧維德《變形記》的原本故事走，6 步對應 6 格；<em> 標出要用的場景卡和動作卡
+const MYTH_SUMMARY = [
+  "在<em>人間</em>，眾人不相信法厄同是太陽神的兒子，對他<em>嘲笑</em>。",
+  "法厄同回家<em>尋找</em>母親克呂墨涅，母親告訴他：你的父親就是太陽神赫利歐斯。",
+  "他來到<em>太陽神宮殿</em>，赫利歐斯為了證明自己是父親，對他許下<em>承諾</em>：任何願望都會實現。",
+  "法厄同許願要<em>駕駛太陽車</em>。他飛上<em>天空</em>，卻控制不住神馬，大地燃起大火。",
+  "為了拯救世界，宙斯在<em>天空</em>用閃電<em>懲罰</em>法厄同，擊落太陽車。",
+  "法厄同墜落<em>人間</em>，<em>死亡</em>。",
+];
+
 function showHint() {
   const next = LEVEL.endings.find(e => !collected.has(e.id));
   openModal(`<div class="over">提 示</div>
     <h2>${next ? "？？？" : "全部達成"}</h2>
     <p>${next ? ENDING_SUB[next.id][1] : "六個結局都寫出來了！點左邊的結局圖鑑可以重看每一條故事。"}</p>
+    <div class="why myth">
+      <h4>神話原本的故事</h4>
+      <ol>${MYTH_SUMMARY.map(t => `<li>${t}</li>`).join("")}</ol>
+      <div class="note">✦ 粗體字是要用到的場景卡和動作卡。照著這 6 步排，就是神話原本的結局；改掉其中一步，故事就會走向別的結局。</div>
+    </div>
     <div class="row"><button class="pill" onclick="closeModal()">知道了</button></div>`);
 }
 
