@@ -144,6 +144,8 @@ body{font-family:var(--kai);color:var(--ink)}
 /* =========================================================
    以下是 C 加上的樣式：拖放、空位、提示、彈出視窗
    ========================================================= */
+.stage,.stage *{user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+.card,.cell,.ghost{touch-action:none}
 .slot.hover{outline:4px solid var(--terra);outline-offset:-4px}
 .cell{cursor:default}
 .cell .zone{position:absolute;top:0;height:204px}
@@ -204,6 +206,58 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .modal .crestbig{width:120px;height:120px;margin:0 auto 4px;display:block}
 .menu-list{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 .menu-list .pill{font-size:13px;letter-spacing:.04em;padding:7px 10px}
+
+/* =========================================================
+   開頭畫面：遊戲介紹、單元選擇（蓋在遊戲畫面上，一樣跟著縮放）
+   ========================================================= */
+.screen{position:absolute;inset:0;z-index:50;display:none;
+  background:radial-gradient(ellipse at 50% 0%,#fbf0d2 0%,transparent 60%),radial-gradient(ellipse at 50% 100%,#e2c996 0%,transparent 55%),var(--paper)}
+.screen.show{display:block}
+.screen .corner{z-index:1}
+.screen .frame{z-index:1}
+.sc-title{position:absolute;left:0;right:0;top:46px;text-align:center}
+.sc-title .over{font:700 15px var(--serif);letter-spacing:.6em;color:var(--gold3)}
+.sc-title h1{font:900 54px var(--serif);letter-spacing:.2em;margin-top:6px;text-indent:.2em}
+.sc-title .en{font:700 15px "Cinzel Decorative",var(--serif);letter-spacing:.35em;color:var(--ink2);margin-top:2px}
+.sc-title .lead{font-size:18px;color:var(--ink2);margin-top:12px;letter-spacing:.08em}
+.steps{position:absolute;left:110px;right:110px;top:262px;display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.step{position:relative;background:linear-gradient(#fbf1d6,#f1e0b8);border:2.5px solid var(--ink);border-radius:120px 120px 12px 12px;
+  box-shadow:inset 0 0 0 4px var(--cream),inset 0 0 0 5.5px var(--gold),0 4px 0 4px #0002;padding:22px 20px 20px;text-align:center;height:410px}
+.step .no{position:absolute;left:50%;top:-20px;transform:translateX(-50%);width:42px;height:42px;border-radius:50%;background:var(--cream);
+  border:2.5px solid var(--ink);box-shadow:0 0 0 2px var(--gold2);display:grid;place-items:center;font:700 16px "Cinzel Decorative",var(--serif)}
+.step svg.pic{width:190px;height:150px;display:block;margin:20px auto 6px;border:2px solid var(--ink);border-radius:95px 95px 8px 8px;background:var(--cream)}
+.step h3{font:900 21px var(--serif);letter-spacing:.2em;margin:10px 0 8px;text-indent:.2em}
+.step p{font-size:15px;line-height:1.75;color:#5a4636;text-align:left}
+.step p b{color:var(--terra)}
+.tips{position:absolute;left:110px;right:110px;top:712px;text-align:center;font-size:15px;color:var(--ink2);letter-spacing:.05em;line-height:1.8}
+.tips span{display:inline-block;margin:0 14px}
+.sc-actions{position:absolute;left:0;right:0;bottom:56px;display:flex;justify-content:center;gap:16px}
+.sc-actions .pill{font-size:19px;padding:11px 40px}
+
+.units{position:absolute;left:180px;right:180px;top:250px;display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+.unit{position:relative;height:500px;border:2.5px solid var(--ink);border-radius:180px 180px 14px 14px;background:linear-gradient(#fbf1d6,#f1e0b8);
+  box-shadow:inset 0 0 0 5px var(--cream),inset 0 0 0 6.5px var(--gold),0 6px 0 5px #0002;text-align:center;padding:30px 26px;cursor:pointer;transition:transform .2s}
+.unit:hover{transform:translateY(-8px)}
+.unit .vol{font:700 15px var(--serif);letter-spacing:.5em;color:var(--gold3);text-indent:.5em}
+.unit svg.pic{width:230px;height:230px;display:block;margin:16px auto 10px}
+.unit h2{font:900 30px var(--serif);letter-spacing:.18em;text-indent:.18em}
+.unit .desc{font-size:15px;color:var(--ink2);margin-top:8px;line-height:1.7}
+.unit .prog{display:inline-block;margin-top:14px;padding:4px 18px;border-radius:16px;border:2px solid var(--ink);background:var(--gold2);font:700 14px var(--serif);letter-spacing:.15em}
+.unit.locked{cursor:not-allowed;filter:grayscale(.9) brightness(.72);opacity:.75}
+.unit.locked:hover{transform:none}
+.unit.locked .lockbig{position:absolute;left:50%;top:150px;transform:translateX(-50%);width:76px;height:76px;border-radius:50%;background:var(--ink);
+  display:grid;place-items:center;box-shadow:0 0 0 4px var(--cream),0 0 0 6px var(--gold3)}
+.unit.locked .prog{background:#bfae8e}
+
+/* 解鎖說明視窗 */
+.why{font-size:16px;line-height:1.8;text-align:left;margin-top:14px}
+.why .reason{background:#f8dcd2;border:2px solid var(--terra);border-radius:10px;padding:8px 14px;color:#8a3020;font-weight:700}
+.why h4{font:900 15px var(--serif);letter-spacing:.2em;color:var(--teal);margin:14px 0 4px}
+.why ul{list-style:none}
+.why li{padding:6px 12px;margin:5px 0;border-radius:10px;background:var(--cream);border:1.5px dashed var(--gold3)}
+.why li em{font-style:normal;color:var(--terra);font-weight:700}
+.why .note{font-size:14px;color:var(--ink2);margin-top:10px}
+.cell .warnflag{cursor:help}
 </style>
 </head>
 <body>
@@ -226,8 +280,8 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 
   <div class="head">
     <div class="chapter">
-      <div class="rb" id="btn-back" title="封面"><div><span>❮</span></div></div>
-      <div>卷三<small>太陽之子</small></div>
+      <div class="rb" id="btn-back" title="回到單元選擇"><div><span>❮</span></div></div>
+      <div>卷一<small>太陽之子</small></div>
     </div>
     <div class="plaque">
       <svg viewBox="0 0 760 88">
@@ -281,6 +335,32 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
     <div class="grp"><div class="lab">角色</div><div class="grp" id="t-char"></div></div>
     <div class="sep"></div>
     <div class="grp"><div class="lab">動作</div><div class="acts" id="t-act"></div></div>
+  </section>
+
+  <!-- 開頭：遊戲介紹 -->
+  <section class="screen" id="screen-intro">
+    <div class="frame"></div><div class="corner tl"></div><div class="corner tr"></div>
+    <div class="sc-title">
+      <div class="over">希 臘 神 話 篇</div>
+      <h1>神話說書人</h1>
+      <div class="en">Mythic Storyteller</div>
+      <div class="lead">用六格漫畫改寫神話。同樣的角色，不同的排法，會走向完全不同的結局。</div>
+    </div>
+    <div class="steps" id="steps"></div>
+    <div class="tips" id="tips"></div>
+    <div class="sc-actions"><button class="pill" id="btn-to-units">開始說故事</button></div>
+  </section>
+
+  <!-- 單元選擇 -->
+  <section class="screen" id="screen-units">
+    <div class="frame"></div><div class="corner tl"></div><div class="corner tr"></div>
+    <div class="sc-title">
+      <div class="over">選 擇 單 元</div>
+      <h1>神話說書人</h1>
+      <div class="lead">每個單元是一則神話，收集它所有的結局。</div>
+    </div>
+    <div class="units" id="units"></div>
+    <div class="sc-actions"><button class="pill ghostly" id="btn-to-intro">遊戲介紹</button></div>
   </section>
 </div>
 
@@ -586,7 +666,7 @@ function renderBoard() {
         ${zones}
       </div>`;
 
-    const warn = r.status === "locked" ? `<div class="warnflag">尚未解鎖</div>` : "";
+    const warn = r.status === "locked" ? `<div class="warnflag" title="點一下看原因">尚未解鎖 ？</div>` : "";
     const mark = ending ? `<div class="endmark">終幕 · ${ending.goal.split(" 或 ")[0]}</div>` : "";
     return `
       <div class="cell slot ${i === sel ? "sel" : ""} ${r.status === "locked" ? "warn" : ""}" data-panel="${i}" data-field="scene" data-accept="scene">
@@ -625,7 +705,7 @@ function renderSide() {
   const ev = r.events.map(e => `<br><span class="ev">✦ ${e.text}</span>`).join("");
   const un = ending ? `—— 終幕：${ending.title} ——`
     : r.unlocked.length ? "解鎖 ▸ " + r.unlocked.map(u => u.type === "scene" ? u.scene : `${u.who}「${u.action}」`).join("、")
-    : r.status === "locked" ? "▸ 先在前面的格子解鎖這張卡" : "";
+    : r.status === "locked" ? "▸ 點畫格上的「尚未解鎖」看原因" : "";
   $("tale").innerHTML = `<div class="n">${ROM[sel]}</div><div class="c">${capHTML(p)}</div>
     <p>${r.text}${ev}</p>${un ? `<div class="u">${un}</div>` : ""}`;
 }
@@ -686,20 +766,27 @@ function update() {
     setTimeout(() => showEnding(fresh, isNew), 800);
   }
   renderBoard(); renderGoals(); renderSide(); renderTray();
+  if (lockCheck !== null && result.panels[lockCheck].status === "locked") {
+    const i = lockCheck; setTimeout(() => showLockInfo(i), 350);
+  }
+  lockCheck = null;
 }
+let lockCheck = null;   // 剛放卡的格子，update 後檢查要不要跳「尚未解鎖」說明
 
 /* =====================================================================
    拖放：pointer 事件，滑鼠和觸控都能用
    ===================================================================== */
-let drag = null, scale = 1;
+let drag = null, scale = 1, lastTap = {};
 
 document.addEventListener("pointerdown", e => {
   if (e.button !== 0 || $("overlay").classList.contains("show")) return;
   const card = e.target.closest(".tray .card");
   if (card) {
-    if (card.classList.contains("locked")) return;
+    if (card.classList.contains("locked")) return showCardInfo(card.dataset.type, card.dataset.id);
     return startDrag(e, card.dataset.type, card.dataset.id, null);
   }
+  const flag = e.target.closest(".warnflag");
+  if (flag) return showLockInfo(+flag.closest(".cell").dataset.panel);
   const cell = e.target.closest(".cell");
   if (!cell) return;
   const i = +cell.dataset.panel;
@@ -735,14 +822,31 @@ function moveGhost(x, y) {
   g.style.left = `${x - g.offsetWidth / 2}px`;
   g.style.top = `${y - g.offsetHeight / 2}px`;
 }
+// 找出游標底下能接這張卡的位置
+// 角色、動作卡：只要落在格子範圍內（含下方文字列、周圍 16px）就算，角色依左右半邊決定是主角或對象
 function slotUnder(x, y, type) {
   const el = document.elementFromPoint(x, y);
-  return el ? el.closest(`.slot[data-accept="${type}"]`) : null;
+  const exact = el && el.closest(`.slot[data-accept="${type}"]`);
+  if (exact) return exact;
+  const pad = 16 * scale;
+  const cell = [...document.querySelectorAll(".cell")].find(c => {
+    const r = c.getBoundingClientRect();
+    return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+  });
+  if (!cell) return null;
+  if (type === "scene") return cell;
+  if (type === "action") return cell.querySelector(".seal");
+  const r = cell.getBoundingClientRect();
+  return cell.querySelector(x < r.left + r.width / 2 ? ".z-actor" : ".z-target");
 }
 
 document.addEventListener("pointermove", e => {
   if (!drag || !drag.id) return;
-  if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 5) drag.moved = true;
+  if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 5) {
+    drag.moved = true;
+    // 真的開始拖了才鎖定指標，游標移出元素或視窗也不會中斷（點擊、雙擊不受影響）
+    try { $("stage").setPointerCapture(e.pointerId); } catch {}
+  }
   moveGhost(e.clientX, e.clientY);
   document.querySelectorAll(".slot.hover").forEach(s => s.classList.remove("hover"));
   const s = slotUnder(e.clientX, e.clientY, drag.type);
@@ -756,8 +860,14 @@ document.addEventListener("pointerup", e => {
   document.body.classList.remove("dragging-" + d.type);
   document.querySelectorAll(".slot.hover").forEach(s => s.classList.remove("hover"));
 
-  if (!d.moved) {                       // 只是點一下：選取這一格
-    if (d.cellIndex !== undefined) { sel = d.cellIndex; renderBoard(); renderSide(); renderTray(); }
+  if (!d.moved) {                       // 只是點一下：選取這一格；同一張卡 0.4 秒內點兩下 = 移除
+    if (d.cellIndex === undefined) return;
+    const now = Date.now(), k = d.cellIndex + ":" + d.from.field;
+    if (d.id && lastTap.k === k && now - lastTap.t < 400) {
+      panels[d.from.panel][d.from.field] = null; lastTap = {}; sel = d.cellIndex; update(); return;
+    }
+    lastTap = { k, t: now };
+    sel = d.cellIndex; renderBoard(); renderSide(); renderTray();
     return;
   }
   const s = slotUnder(e.clientX, e.clientY, d.type);
@@ -765,7 +875,7 @@ document.addEventListener("pointerup", e => {
     const i = +s.dataset.panel, field = s.dataset.field, existing = panels[i][field];
     panels[i][field] = d.id;
     if (d.from && !(d.from.panel === i && d.from.field === field)) panels[d.from.panel][d.from.field] = existing || null;
-    sel = i;
+    sel = i; lockCheck = i;
   } else if (d.from) {
     panels[d.from.panel][d.from.field] = null;   // 拖出去 = 移除
   }
@@ -779,14 +889,11 @@ document.addEventListener("pointercancel", () => {
   drag = null;
 });
 
-// 雙擊移除
-document.addEventListener("dblclick", e => {
-  const cell = e.target.closest(".cell"); if (!cell) return;
-  const z = e.target.closest(".zone.filled, .seal.filled");
-  const i = +cell.dataset.panel;
-  panels[i][z ? z.dataset.field : "scene"] = null;
-  update();
-});
+// 擋掉瀏覽器自己的拖曳圖片／選取文字（Firefox 會因此中斷拖放）
+document.addEventListener("dragstart", e => e.preventDefault());
+document.addEventListener("selectstart", e => { if (drag || e.target.closest?.(".stage")) e.preventDefault(); });
+
+// 雙擊移除：在上面的 pointerup 裡判斷（畫面會在第一下點擊時重畫，瀏覽器的 dblclick 抓不到）
 
 // 點已達成的結局：重看那條故事
 $("goals").addEventListener("click", e => {
@@ -802,24 +909,145 @@ function loadRoute(id) {
   update();
 }
 
+
+/* =====================================================================
+   尚未解鎖：告訴玩家原因和解鎖方式
+   解鎖條件直接從 level1.js 的規則裡找，A 或 B 改規則，這裡的說明會自動跟著變
+   ===================================================================== */
+const UNLOCK_BY = {};   // "角色|動作" 或 "scene|場景" → 會解鎖它的規則
+for (const r of LEVEL.rules) {
+  const fx = r.effects || {};
+  for (const u of fx.unlock || []) (UNLOCK_BY[u.who + "|" + u.action] ||= []).push(r);
+  for (const sc of fx.unlockScenes || []) (UNLOCK_BY["scene|" + sc] ||= []).push(r);
+}
+const ALIEN = LEVEL.passives && LEVEL.passives.alien;
+
+function ruleLabel(r) {
+  const who = r.actor === "*" ? "任一角色" : r.actor;
+  const tgt = r.target && r.target !== "*" ? ` 對 ${r.target}` : "";
+  const where = r.scene === "*" ? "任何場景" : r.scene;
+  return `<em>${r.id}</em>：${who}${tgt} 打出「${r.action}」（${where}）`;
+}
+
+function howList(key) {
+  const items = (UNLOCK_BY[key] || []).map(r => `<li>${ruleLabel(r)}</li>`);
+  const [who, action] = key.split("|");
+  if (ALIEN && who !== "scene" && action === ALIEN.effects.unlockDriverAction)
+    items.push(`<li><em>特殊被動・攻擊的外星人</em>：${who} 駕駛太陽車時軌跡異常，而且一整格都沒人解決，外星人攻擊他之後就能使用「${action}」</li>`);
+  return items;
+}
+
+// 這張卡在第幾格之後才解鎖（-1 = 整篇都沒解鎖）
+function unlockedAfter(key) {
+  const input = enginePanels();
+  for (let j = 0; j < N; j++) {
+    const av = StoryEngine.getAvailable(LEVEL, input, j + 1);
+    const [who, action] = key.split("|");
+    const ok = who === "scene" ? av.scenes.includes(action) : (av.actionsByCharacter[who] || []).includes(action);
+    if (ok) return j;
+  }
+  return -1;
+}
+
+function showLockInfo(i) {
+  const p = panels[i], input = enginePanels();
+  const av = StoryEngine.getAvailable(LEVEL, input, i);
+  let key, reason, card, notes = [];
+  if (!av.scenes.includes(p.scene)) {
+    key = "scene|" + p.scene; card = p.scene;
+    reason = `第 ${ROM[i]} 格的場景「${p.scene}」還沒解鎖。`;
+  } else {
+    key = p.actor + "|" + p.action; card = p.action;
+    reason = `${p.actor} 在第 ${ROM[i]} 格還不能使用「${p.action}」。`;
+    const others = LEVEL.characters.filter(c => c !== p.actor && (av.actionsByCharacter[c] || []).includes(p.action));
+    if (others.length) notes.push(`這張卡在這一格只有 <b>${others.join("、")}</b> 能用，換個主角試試看。`);
+  }
+  const later = unlockedAfter(key);
+  if (later >= i) notes.push(later + 1 < N
+    ? `它在第 ${ROM[later]} 格才解鎖，但這一格在它前面。故事是依序發生的，要把它放到第 ${ROM[later + 1]} 格以後。`
+    : `它在最後一格才解鎖，這一篇已經沒有位置用它了，試著把解鎖它的事件往前放。`);
+  const how = howList(key);
+  openModal(`<div class="over">尚 未 解 鎖</div><h2>${card}</h2>
+    <div class="why"><div class="reason">${reason}</div>
+      <h4>怎麼解鎖</h4>
+      ${how.length ? `<ul>${how.join("")}</ul><div class="note">在這一格之前的格子讓上面的事件發生，就會解鎖。</div>`
+                   : `<div class="note">這一關中沒有方法讓 ${p.actor} 使用這張卡。</div>`}
+      ${notes.map(n => `<div class="note">✦ ${n}</div>`).join("")}
+    </div>
+    <div class="row"><button class="pill" onclick="closeModal()">知道了</button></div>`);
+}
+
+// 點下方灰色的卡：說明怎麼解鎖
+function showCardInfo(type, id) {
+  let items;
+  if (type === "scene") items = howList("scene|" + id);
+  else items = LEVEL.characters.flatMap(c => howList(c + "|" + id).map(li => li.replace("<li>", `<li>【${c} 可用】`)));
+  openModal(`<div class="over">尚 未 解 鎖</div><h2>${type === "scene" ? "？？？" : id}</h2>
+    <div class="why"><div class="reason">這張${type === "scene" ? "場景" : "動作"}卡還沒解鎖。</div>
+      <h4>怎麼解鎖</h4>
+      ${items.length ? `<ul>${items.join("")}</ul><div class="note">在漫畫格裡讓上面的事件發生，這張卡就會亮起來。</div>`
+                     : `<div class="note">這一關用不到這張卡。</div>`}
+    </div>
+    <div class="row"><button class="pill" onclick="closeModal()">知道了</button></div>`);
+}
+
+/* =====================================================================
+   開頭畫面：遊戲介紹 → 單元選擇 → 遊戲
+   ===================================================================== */
+const UNITS = [
+  { vol: "卷 一", title: LEVEL.title, desc: "被嘲笑的少年想證明<br>自己是太陽神之子。", open: true },
+  { vol: "卷 二", title: "？？？", desc: "尚未開放", open: false },
+  { vol: "卷 三", title: "？？？", desc: "尚未開放", open: false },
+];
+
+function showScreen(name) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("show", s.id === "screen-" + name));
+  if (name === "units") renderUnits();
+}
+
+function renderIntro() {
+  const pic = (scene, art) => `<svg class="pic" viewBox="0 0 330 200" preserveAspectRatio="xMidYMid slice">${SCENE[scene]()}${art}</svg>`;
+  const steps = [
+    ["放入場景", pic("earth", ""), "從下方把<b>場景卡</b>拖進畫格，決定這一格發生在哪裡：人間、太陽神宮殿，或天空。"],
+    ["安排角色", pic("earth", F("crowd", 100, "laugh", { arm: "point" }) + F("phaethon", 236, "sad", { flip: true })),
+      "把角色拖到畫格<b>左半邊</b>當主角（做動作的人），<b>右半邊</b>當對象（被做動作的人，可以空著）。"],
+    ["打出動作", pic("palace", F("helios", 100, "happy", { arm: "stop" }) + F("phaethon", 236, "happy", { flip: true }) + BI(168, 40, "promise")),
+      "把<b>動作卡</b>拖到畫格右上角的圓章。主角會對對象做這件事，故事就往下發展。"],
+    ["改寫結局", pic("sky", TJ.bad + chariot(160, 152, "phaethon", "shock", true)),
+      "前面發生的事會<b>解鎖新的卡</b>。六格連成一篇故事，排法不同，結局也不同，收集所有結局吧！"],
+  ];
+  $("steps").innerHTML = steps.map(([h, svg, p], i) =>
+    `<div class="step"><div class="no">${ROM[i]}</div>${svg}<h3>${h}</h3><p>${p}</p></div>`).join("");
+  $("tips").innerHTML = ["點一下畫格，右邊會顯示這一格的故事", "雙擊卡片或把它拖出畫格就能移除", "灰色的卡還沒解鎖，點一下看怎麼解鎖"]
+    .map(t => `<span>✦ ${t}</span>`).join("");
+}
+
+function renderUnits() {
+  const lockIcon = `<svg viewBox="0 0 20 20" width="40" height="40"><path d="M7 9V7a3 3 0 0 1 6 0v2" fill="none" stroke="#e6c36a" stroke-width="1.8"/><rect x="5.5" y="9" width="9" height="7" rx="1.5" fill="#e6c36a"/></svg>`;
+  $("units").innerHTML = UNITS.map((u, i) => {
+    const pic = u.open
+      ? `<svg class="pic" viewBox="0 0 92 92"><defs><clipPath id="cu${i}"><circle cx="46" cy="46" r="30"/></clipPath></defs>${crest(`<g clip-path="url(#cu${i})"><g transform="translate(46,122) scale(.86)">${person(P.phaethon, "happy", "down", false)}</g></g>`)}</svg>`
+      : `<svg class="pic" viewBox="0 0 92 92">${crest(`<text x="46" y="57" text-anchor="middle" font-family="Noto Serif TC,serif" font-weight="900" font-size="30" fill="#a67c2e">？</text>`)}</svg>`;
+    return `<div class="unit ${u.open ? "" : "locked"}" data-unit="${i}">
+      <div class="vol">${u.vol}</div>${pic}<h2>${u.title}</h2><div class="desc">${u.desc}</div>
+      <div class="prog">${u.open ? `結局 ${collected.size} / ${LEVEL.endings.length}` : "敬請期待"}</div>
+      ${u.open ? "" : `<div class="lockbig">${lockIcon}</div>`}</div>`;
+  }).join("");
+}
+
+$("units").addEventListener("click", e => {
+  const u = e.target.closest(".unit"); if (!u || u.classList.contains("locked")) return;
+  showScreen(null);
+});
+$("btn-to-units").onclick = () => showScreen("units");
+$("btn-to-intro").onclick = () => showScreen("intro");
+
 /* =====================================================================
    彈出畫面：封面、結局、選單、提示
    ===================================================================== */
 function openModal(html) { $("modal").innerHTML = html; $("overlay").classList.add("show"); }
 function closeModal() { $("overlay").classList.remove("show"); }
 $("overlay").addEventListener("click", e => { if (e.target.id === "overlay") closeModal(); });
-
-function crestSVG() {
-  return `<svg class="crestbig" viewBox="0 0 92 92"><defs><clipPath id="cl2"><circle cx="46" cy="46" r="30"/></clipPath></defs>${crest(`<g clip-path="url(#cl2)"><g transform="translate(46,122) scale(.86)">${person(P.phaethon, "happy", "down", false)}</g></g>`)}</svg>`;
-}
-
-function showCover() {
-  openModal(`${crestSVG()}
-    <div class="over">卷 三 · 太 陽 之 子</div>
-    <h2>${LEVEL.title}</h2>
-    <p>被眾人嘲笑的少年，渴望證明自己是太陽神之子。<br>把場景、角色與動作卡放進六個畫格，編織他的命運。</p>
-    <div class="row"><button class="pill" onclick="closeModal()">翻開故事</button></div>`);
-}
 
 function showEnding(e, isNew) {
   openModal(`<div class="bigseal"><div class="k">${isNew ? "新 結 局" : "終 幕"}</div><div class="n">${e.title}</div></div>
@@ -846,7 +1074,7 @@ function showMenu() {
 
 function resetBoard() { panels = emptyPanels(); sel = 0; prevKeys = null; prevEndings = new Set(); update(); }
 
-$("btn-back").onclick = showCover;
+$("btn-back").onclick = () => showScreen("units");
 $("btn-reset").onclick = resetBoard;
 $("btn-hint").onclick = showHint;
 $("btn-menu").onclick = showMenu;
@@ -865,8 +1093,9 @@ function fit() {
 }
 addEventListener("resize", fit); fit();
 
+renderIntro();
 update();
-showCover();
+showScreen("intro");
 </script>
 </body>
 </html>
