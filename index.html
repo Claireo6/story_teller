@@ -402,10 +402,6 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .mythpage .mchap b{display:block;font:900 16px var(--serif);letter-spacing:.2em;color:var(--terra);border-bottom:1.5px dashed var(--gold3);padding-bottom:3px}
 .mythpage .mchap p{font-size:16px;line-height:1.95;margin-top:6px;text-indent:2em}
 .mythpage .sec{font:900 15px var(--serif);letter-spacing:.3em;color:var(--gold3);margin:20px 0 6px}
-.adapt{width:100%;border-collapse:collapse;text-align:left;font-size:14.5px;line-height:1.7}
-.adapt th{width:170px;font:900 14px var(--serif);letter-spacing:.05em;vertical-align:top;padding:8px 10px;color:var(--teal)}
-.adapt td{padding:8px 10px}
-.adapt tr{border-bottom:1px dashed var(--gold3)}
 .count .mythlink{cursor:pointer;color:var(--teal);text-decoration:underline;text-underline-offset:3px}
 .count .mythlink.lock{color:var(--ink2);text-decoration:none}
 .modal p.small{font-size:13px;color:var(--ink2)}
@@ -1861,7 +1857,7 @@ function showPrologue() {
 
 /* =====================================================================
    神話原典：達成結局 I 之後解鎖
-   內容：完整神話故事（重述奧維德《變形記》卷一末～卷二）＋ B 的畫作介紹 ＋ 遊戲改編對照
+   內容：完整神話故事（重述奧維德《變形記》卷一末～卷二）＋ B 的畫作介紹
    ===================================================================== */
 const MYTH = [
   ["身世", "法厄同是太陽神的兒子，母親是凡人女子克呂墨涅。有一天，宙斯的兒子厄帕福斯當眾取笑他：「你母親說什麼你都信，還真以為自己是太陽神的孩子？」法厄同又羞又氣，跑回家問母親。克呂墨涅舉起雙手對著太陽發誓：照亮世界的那位神，就是你的父親。如果不信，就自己去東方，到太陽升起的宮殿問他吧。"],
@@ -1870,14 +1866,6 @@ const MYTH = [
   ["失控", "天門一開，四匹神馬衝上天空。牠們很快就發現車上的人太輕、手太生，於是脫離軌道狂奔。太陽車時而衝到天頂，讓天空凍裂；時而貼近地面，讓森林起火、河流乾涸、山峰燃燒，大地被烤得龜裂。法厄同嚇得鬆開韁繩，連神馬的名字都想不起來。"],
   ["閃電", "大地女神快被燒焦了，向眾神之王求救。宙斯召來眾神作證，若不出手，整個世界都會毀滅。他登上最高處，擲出一道閃電，擊中了法厄同。太陽車四分五裂，神馬掙脫韁繩，法厄同像一顆拖著火光的流星，從天上墜落。"],
   ["之後", "法厄同掉進遙遠西方的厄利達諾斯河。河邊的仙女埋葬了他，在石碑上刻著：「這裡長眠著法厄同，他駕駛了父親的車；雖然沒能駕馭它，卻敗在一場偉大的冒險。」他的姊妹們日夜哭泣，最後變成了河邊的白楊樹，淚水化成琥珀；他的親人兼摯友庫克諾斯悲傷過度，變成了天鵝。太陽神傷心得不肯再駕車，直到眾神苦苦勸說，世界才重新有了白天。"],
-];
-const ADAPT = [
-  ["嘲笑法厄同的人", "原典是宙斯的兒子厄帕福斯一個人，遊戲改成「眾人」，讓故事後來可以發展出「眾人支持」「懲罰眾人」。"],
-  ["結局 I・原型結局", "最接近原典：駕車失控、宙斯用閃電擊落、法厄同墜落死亡。"],
-  ["結局 II・證明神力", "原典裡父親給了建議，但法厄同根本沒學會。遊戲問：如果他先向父親好好學習呢？"],
-  ["結局 III・弒父", "原典裡太陽神以冥河發誓，不能收回承諾。遊戲問：如果父親硬是反悔了呢？"],
-  ["結局 IV・宙斯死亡", "原典裡宙斯用閃電解決問題。遊戲問：如果宙斯親自接手駕車呢？「攻擊的外星人」是遊戲原創的設定。"],
-  ["結局 V、VI・以德立身", "原典裡法厄同一定要去找父親證明自己。遊戲問：如果他留在家鄉，靠自己贏得尊重呢？"],
 ];
 const mythUnlocked = () => collected.has("original");
 
@@ -1896,8 +1884,6 @@ function showMyth() {
     <p class="src">出自古羅馬詩人奧維德《變形記》卷一末到卷二。以下是白話重述。</p>
     ${MYTH.map(([h, t], i) => `<section class="mchap"><b>${ROM[i]}　${h}</b><p>${t}</p></section>`).join("")}
     ${paintingHTML("名畫裡的法厄同")}
-    <h4 class="sec">遊戲怎麼改編</h4>
-    <table class="adapt">${ADAPT.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join("")}</table>
     <div class="row"><button class="pill" onclick="closeModal()">闔上書本</button></div></div>`, "myth");
 }
 
