@@ -304,6 +304,9 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .cell.nothing svg.art{filter:saturate(.3) brightness(1.04)}
 .cell .nothingflag{position:absolute;left:50%;top:136px;transform:translateX(-50%);background:#e9dfc8;color:var(--ink2);border:2px solid var(--ink2);
   border-radius:12px;padding:1px 10px;font:700 12px var(--serif);letter-spacing:.1em;white-space:nowrap}
+.cap .story .ai.err{background:var(--terra)}
+.cap .story .ai.tpl{background:#a8977a}
+.aierr{color:var(--terra);font-weight:700}
 .tale .ainote{font-size:12px;color:var(--teal);margin-top:6px}
 
 /* AI 設定 */
@@ -315,7 +318,7 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .form .check{display:flex;align-items:center;gap:8px;font:700 14px var(--serif);margin-top:14px}
 .provs{display:flex;gap:10px}
 .provs .pill{font-size:14px;padding:6px 16px}
-.form .result{margin-top:12px;padding:8px 12px;border-radius:10px;background:var(--cream);border:1.5px dashed var(--gold3);font-size:14px;min-height:40px}
+.form .result{white-space:pre-line;margin-top:12px;padding:8px 12px;border-radius:10px;background:var(--cream);border:1.5px dashed var(--gold3);font-size:14px;min-height:40px}
 </style>
 </head>
 <body>
@@ -708,7 +711,7 @@ function storyHTML(p, r, i) {
     const n = narration(i), c = aiCache.get(aiKey(i));
     const fresh = c && c.fresh ? (c.fresh = false, "fresh") : "";
     if (n.kind === "loading") return `<div class="story dim loading">${n.text}</div>`;
-    return `<div class="story ${fresh}">${n.kind === "ai" ? `<span class="ai">AI</span>` : ""}${n.text}</div>`;
+    return `<div class="story ${fresh}">${narrationTag(n)}${n.text}</div>`;
   }
   if (r.status === "nothing") return `<div class="story dim">${r.text}</div>`;
   const ev = r.events.map(e => " " + e.text).join("");
@@ -787,7 +790,7 @@ function renderSide() {
   if (needsNarration(r)) {
     const n = narration(sel);
     body = n.kind === "loading" ? "說書人正在構思……" : n.text;
-    note = `<div class="ainote">✦ ${n.kind === "ai" ? "AI 旁白" : "旁白"}：這一格沒有觸發主線劇情，不影響結局</div>`;
+    note = `<div class="ainote">${narrationNote(n)}</div>`;
   }
   $("tale").innerHTML = `<div class="n">${ROM[sel]}</div><div class="c">${capHTML(p)}</div>
     <p>${body}</p>${note}${un ? `<div class="u">${un}</div>` : ""}`;
@@ -1026,7 +1029,7 @@ const AI = {
   keys:   { gemini: lsGet("ai-key-gemini", lsGet("ai-key", "")), xai: lsGet("ai-key-xai", "") },
   models: { gemini: lsGet("ai-model-gemini", lsGet("ai-model", PROVIDERS.gemini.model)), xai: lsGet("ai-model-xai", PROVIDERS.xai.model) },
   enabled: lsGet("ai-enabled", "1") === "1",
-  get key() { return this.keys[this.provider]; },
+  get key() { return cleanKey(this.keys[this.provider] || "").cleaned; },
   get model() { return this.models[this.provider]; },
 };
 function lsGet(k, d) { try { return localStorage.getItem("phaethon-" + k) ?? d; } catch { return d; } }
@@ -1066,14 +1069,28 @@ const aiKey = i => JSON.stringify(enginePanels().slice(0, i + 1));
 const needsNarration = r => r.status === "nothing" && r.text === "什麼事都沒有發生。";
 
 // 這一格要顯示的旁白：{ text, kind: ai | loading | template }
+// kind：ai（AI 寫的）｜loading｜off（關閉）｜nokey（沒金鑰）｜error（呼叫失敗，附 error）
 function narration(i) {
   const p = panels[i];
-  if (!AI.enabled || !AI.key) return { text: templateText(p), kind: "template" };
+  if (!AI.enabled) return { text: templateText(p), kind: "off" };
+  if (!AI.key) return { text: templateText(p), kind: "nokey" };
   const c = aiCache.get(aiKey(i));
   if (!c || c.status === "loading") return { text: "說書人正在構思", kind: "loading" };
-  if (c.status === "error") return { text: templateText(p), kind: "template" };
+  if (c.status === "error") return { text: templateText(p), kind: "error", error: c.error };
   return { text: c.text, kind: "ai" };
 }
+// 說明這句旁白是怎麼來的（顯示在右下說明框和故事卡）
+function narrationNote(n) {
+  const where = "請到右上角「選單 → AI 說書人設定」";
+  if (n.kind === "ai") return `✦ AI 旁白（${PROVIDERS[AI.provider].name}）：這一格沒有觸發主線劇情，不影響結局`;
+  if (n.kind === "loading") return "✦ AI 說書人正在寫旁白……";
+  if (n.kind === "off") return "✦ 模板旁白：AI 旁白目前是關閉的";
+  if (n.kind === "nokey") return `✦ 模板旁白：還沒設定 AI 金鑰，${where}貼上金鑰並按「儲存」`;
+  return `<span class="aierr">✦ AI 連線失敗，改用模板旁白。原因：${n.error}</span><br>${where}按「測試連線」檢查`;
+}
+const narrationTag = n => n.kind === "ai" ? `<span class="ai">AI</span>`
+  : n.kind === "error" ? `<span class="ai err" title="${n.error}">AI 失敗</span>`
+  : `<span class="ai tpl">模板</span>`;
 
 function buildPrompt(i) {
   const p = panels[i];
@@ -1111,6 +1128,16 @@ const SYSTEM_PROMPT = `你是一本希臘神話繪本的說書人。玩家用卡
 3. 依照角色個性和目前狀態寫出合理的反應，可以帶一點幽默。
 4. 已經死亡的角色不能行動或說話。
 5. 內容適合所有年齡，不描寫血腥細節。`;
+
+function friendlyError(err) {
+  const m = String(err && err.message || err);
+  if (m === "Failed to fetch" || m.includes("NetworkError") || m.includes("Load failed"))
+    return "瀏覽器連不到 API（可能是網路問題，或這個服務不允許網頁直接呼叫）";
+  if (/api key|apikey|unauthorized|401|403|invalid.*key|incorrect.*key/i.test(m)) return "金鑰無效或沒有權限（" + m + "）";
+  if (/not found|404|does not exist|model/i.test(m)) return "找不到這個模型，請按「取得可用模型」重新選擇（" + m + "）";
+  if (/quota|rate|429|credit|billing|exhausted/i.test(m)) return "額度用完或請求太頻繁（" + m + "）";
+  return m;
+}
 
 function callLLM(prompt, system = SYSTEM_PROMPT) {
   return AI.provider === "xai" ? callXAI(prompt, system) : callGemini(prompt, system);
@@ -1174,11 +1201,12 @@ function requestNarrations() {
   result.panels.forEach((r, i) => {
     if (!needsNarration(r)) return;
     const k = aiKey(i);
-    if (aiCache.has(k)) return;
+    const c = aiCache.get(k);
+    if (c && !(c.status === "error" && Date.now() - c.at > 20000)) return;
     aiCache.set(k, { status: "loading" });
     callLLM(buildPrompt(i))
       .then(text => aiCache.set(k, { status: "done", text, fresh: true }))
-      .catch(err => { aiCache.set(k, { status: "error", error: String(err.message || err) }); console.warn("AI 旁白失敗：", err); })
+      .catch(err => { aiCache.set(k, { status: "error", error: friendlyError(err), at: Date.now() }); console.warn("AI 旁白失敗：", err); })
       .finally(() => {
         if (panels.some((_, j) => aiKey(j) === k)) { renderBoard(); renderSide(); }
         if (storyOpen !== null && aiKey(storyOpen) === k) $("modal").innerHTML = storyCardHTML(storyOpen);
@@ -1202,7 +1230,7 @@ function showAISettings() {
       <datalist id="ai-models"></datalist>
       <div class="hint">不確定要填什麼？貼好金鑰後按「取得可用模型」，再從下拉選單挑一個。建議選名字有 fast、flash、lite、mini 或 non-reasoning 的，回應比較快。</div>
       <div class="check"><input type="checkbox" id="ai-enabled" ${AI.enabled ? "checked" : ""}> 啟用 AI 旁白（關閉時使用內建的模板句子）</div>
-      <div class="result" id="ai-result">尚未測試</div>
+      <div class="result" id="ai-result">${aiStatusText()}</div>
     </div>
     <div class="row">
       <button class="pill ghostly" onclick="fetchModels()">取得可用模型</button>
@@ -1210,9 +1238,28 @@ function showAISettings() {
       <button class="pill" onclick="saveAI()">儲存</button>
     </div>`);
 }
+function aiStatusText() {
+  if (!AI.enabled) return "目前狀態：AI 旁白已關閉。";
+  if (!AI.key) return "目前狀態：還沒儲存金鑰，所以都用模板句。貼上金鑰後記得按「儲存」。";
+  const errs = [...aiCache.values()].filter(v => v.status === "error");
+  if (errs.length) return "目前狀態：最近一次呼叫失敗，原因：" + errs[errs.length - 1].error;
+  return `目前狀態：已設定 ${PROVIDERS[AI.provider].name}（${AI.model}）。`;
+}
+// 金鑰只能有英數字和一般符號；把複製時混進來的中文、全形字、空白、看不見的字元清掉
+function cleanKey(raw) {
+  const cleaned = raw.replace(/[^\x21-\x7E]/g, "");
+  const removed = raw.length - cleaned.length;
+  return { cleaned, removed };
+}
 function readAIForm() {
   if (!$("ai-key")) return;
-  AI.keys[AI.provider] = $("ai-key").value.trim();
+  const { cleaned, removed } = cleanKey($("ai-key").value);
+  if (removed && cleaned !== $("ai-key").value.trim()) {
+    $("ai-key").value = cleaned;
+    const out = $("ai-result");
+    if (out) out.textContent = `已自動移除金鑰裡 ${removed} 個不合法的字元（中文、全形字、空白或看不見的字元）。`;
+  }
+  AI.keys[AI.provider] = cleaned;
   AI.models[AI.provider] = $("ai-model").value.trim() || PROVIDERS[AI.provider].model;
   AI.enabled = $("ai-enabled").checked;
 }
@@ -1225,19 +1272,18 @@ async function fetchModels() {
     const ids = await listModels();
     $("ai-models").innerHTML = ids.map(id => `<option value="${id}">`).join("");
     out.textContent = `✓ 找到 ${ids.length} 個模型：${ids.join("、")}。點模型欄位就能從下拉選單挑選。`;
-  } catch (e) { out.textContent = "✗ 失敗：" + e.message; }
+  } catch (e) { out.textContent = "✗ 失敗：" + friendlyError(e); }
 }
 async function testAI() {
   readAIForm();
   const out = $("ai-result");
   if (!AI.key) { out.textContent = "請先貼上金鑰。"; return; }
-  out.textContent = "連線中……";
+  const prefix = out.textContent.startsWith("已自動移除") ? out.textContent + "\n" : "";
+  out.textContent = prefix + "連線中……";
   try {
     const t = await callLLM("場景：人間\n主角：宙斯\n動作：嘲笑\n對象：克呂墨涅\n請為這一格寫旁白。");
-    out.textContent = "✓ 成功：" + t;
-  } catch (e) {
-    out.textContent = "✗ 失敗：" + e.message + (e.message === "Failed to fetch" ? "（瀏覽器無法連到 API，可能是網路或該服務不允許網頁直接呼叫）" : "");
-  }
+    out.textContent = prefix + "✓ 成功：" + t;
+  } catch (e) { out.textContent = prefix + "✗ 失敗：" + friendlyError(e); }
 }
 function saveAI() {
   readAIForm();
@@ -1406,7 +1452,7 @@ function storyCardHTML(i) {
     const n = narration(i);
     txt = n.kind === "loading" ? "說書人正在構思……" : n.text;
     dim = n.kind === "loading" ? "dim" : "";
-    note = `<div class="ainote">✦ ${n.kind === "ai" ? "AI 旁白" : "旁白"}：這一格沒有觸發主線劇情，不影響結局</div>`;
+    note = `<div class="ainote">${narrationNote(n)}</div>`;
   } else if (r.status === "nothing") dim = "dim";
   const ev = r.events.map(e => `<span class="ev">✦ ${e.text}</span>`).join("");
   const chips = r.unlocked.map(u => `<span>解鎖 ▸ ${u.type === "scene" ? "場景「" + u.scene + "」" : u.who + "「" + u.action + "」"}</span>`).join("");
