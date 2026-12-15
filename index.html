@@ -347,6 +347,26 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .finalebook .lines li .who em{font-style:normal;color:var(--terra);margin:0 .3em}
 .finalebook .lines li.dim{color:var(--ink2)}
 .finalebook .bigseal{margin-top:16px}
+.painting{display:grid;grid-template-columns:1fr 290px;gap:22px;align-items:start;text-align:left;margin-top:16px;padding:16px 18px;background:var(--cream);border:2px solid var(--gold2);border-radius:12px}
+.painting h4{font:900 18px var(--serif);letter-spacing:.12em;margin-bottom:6px}
+.painting .lead{font-size:14px;line-height:1.75;margin:0 0 8px}
+.painting ul{list-style:none;padding:0;margin:0}
+.painting li{font-size:14px;line-height:1.65;padding:7px 10px;margin:4px 0;border:1.5px dashed var(--gold3);border-radius:10px;cursor:pointer;transition:.15s}
+.painting li:hover{background:#fff7e0;border-style:solid;border-color:var(--ink)}
+.painting li b{display:block;font:900 14px var(--serif);letter-spacing:.08em}
+.painting li em{font-style:normal;font-weight:900;color:var(--terra)}
+.painting .small{font-size:12.5px;color:var(--ink2);margin-top:8px}
+.painting figure{margin:0}
+.painting .pimg{position:relative}
+.painting img{display:block;width:100%;border:2px solid var(--ink);border-radius:4px;background:#fff}
+.painting .zone{position:absolute;border:3px solid var(--terra);border-radius:6px;box-shadow:0 0 0 2px #fff;opacity:0;transition:opacity .2s;pointer-events:none}
+.painting figcaption{font-size:11.5px;color:var(--ink2);line-height:1.5;margin-top:6px}
+.painting figure[data-z="zeus"] .zone[data-k="zeus"]{opacity:1}
+.painting figure[data-z="fall"] .zone[data-k="fall"]{opacity:1}
+.painting figure[data-z="river"] .zone[data-k="river"]{opacity:1}
+.painting figure[data-z="mourn"] .zone[data-k="mourn"]{opacity:1}
+.painting figure[data-z="sign"] .zone[data-k="sign"]{opacity:1}
+@media (max-width:760px){.painting{grid-template-columns:1fr}}
 .verdict{margin-top:16px;padding:12px 18px;border:2px dashed var(--terra);border-radius:12px;background:#fbeee4;text-align:left}
 .verdict h4{font:900 17px var(--serif);letter-spacing:.15em;color:var(--terra)}
 .verdict p{font-size:15px;margin-top:6px}
@@ -1646,6 +1666,43 @@ function requestEpilogue(sig, ending) {
 
 let finaleOpen = null, finaleArgs = null, lastFinaleSig = null;
 
+// 原型結局的畫作介紹：左邊說明、右邊畫作。滑鼠移到（或點）左邊的項目，右邊會框出畫裡對應的位置
+// ZONES 的數字是畫面寬高的百分比：[left, top, width, height]
+const PAINTING = {
+  img: "img/fall_of_phaethon.jpg",
+  zones: {
+    zeus:  [37, 2, 28, 23],
+    fall:  [21, 25, 60, 41],
+    river: [2, 72, 43, 21],
+    mourn: [28, 63, 58, 30],
+    sign:  [37, 93, 30, 5],
+  },
+  items: [
+    ["zeus",  "最上層：宙斯", "騎著老鷹、舉起閃電的是眾神之王宙斯。這就是你的<em>第 V 格</em>：宙斯用閃電擊落太陽車。"],
+    ["fall",  "中間：墜落", "法厄同和太陽車、四匹神馬一起翻落天空。對應你的<em>第 IV、V 格</em>。"],
+    ["river", "左下：河神", "靠著水甕躺著的是河神厄利達諾斯（Eridanus）。法厄同掉進了他的河，人們認為就是義大利的波河。這是<em>第 VI 格之後</em>的事。"],
+    ["mourn", "下方：哀悼", "法厄同的姊妹們（赫利阿得斯）抬頭望著天空，為哥哥哭泣，後來變成了白楊樹；他的親人庫克諾斯悲傷過度，變成了天鵝。"],
+    ["sign",  "最下方的字", "「MICH·ANG·INV」意思是米開朗基羅設計，「N·BEATRIZET·LOTAR·RESTITVIT」意思是由洛林的貝阿特里澤刻製。"],
+  ],
+};
+function paintingHTML() {
+  const z = PAINTING.zones;
+  const set = k => `this.closest('.painting').querySelector('figure').dataset.z='${k}'`;
+  return `<section class="painting">
+    <div class="ptxt">
+      <h4>你寫出了這幅畫裡的故事</h4>
+      <p class="lead">〈法厄同的墜落〉原本是米開朗基羅在 1533 年畫的素描，送給好友 Tommaso de' Cavalieri；約 1545 年，法國版畫家尼古拉・貝阿特里澤（Nicolas Beatrizet）把它刻成了這幅版畫。故事出自古羅馬詩人奧維德的《變形記》。</p>
+      <ul>${PAINTING.items.map(([k, h, t]) => `<li data-z="${k}" onmouseenter="${set(k)}" onclick="${set(k)}" onmouseleave="this.closest('.painting').querySelector('figure').dataset.z=''"><b>${h}</b>${t}</li>`).join("")}</ul>
+      <p class="small">米開朗基羅把好幾個時間點畫在同一張紙上：上面是原因，中間是墜落，下面是家人的悲傷。把滑鼠移到上面的項目，右邊會框出它在畫裡的位置。</p>
+    </div>
+    <figure data-z="">
+      <div class="pimg"><img src="${PAINTING.img}" alt="〈法厄同的墜落〉版畫：上方宙斯騎鷹擲出閃電，中間法厄同與太陽車墜落，下方河神與哀悼的人們">
+      ${Object.entries(z).map(([k, [l, t, w, h]]) => `<i class="zone" data-k="${k}" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></i>`).join("")}</div>
+      <figcaption>尼古拉・貝阿特里澤，依米開朗基羅原作，〈法厄同的墜落〉，約 1545 年，版畫</figcaption>
+    </figure>
+  </section>`;
+}
+
 function finaleHTML({ ending, isNew }) {
   const sig = JSON.stringify(panels);
   const epi = epiCache.get(sig);
@@ -1664,7 +1721,8 @@ function finaleHTML({ ending, isNew }) {
   let verdict;
   if (ending) {
     verdict = `<div class="bigseal"><div class="k">${isNew ? "新 結 局" : "結 局"}</div><div class="n">${ending.title}</div></div>
-      <p>已寫出 ${collected.size} / ${LEVEL.endings.length} 個結局${collected.size < LEVEL.endings.length ? "，換個排法，看看故事還能怎麼走。" : "，全部完成！"}</p>`;
+      <p>已寫出 ${collected.size} / ${LEVEL.endings.length} 個結局${collected.size < LEVEL.endings.length ? "，換個排法，看看故事還能怎麼走。" : "，全部完成！"}</p>
+      ${ending.id === "original" ? paintingHTML() : ""}`;
   } else {
     const k = progressOf(target), total = ROUTES[target].length, n = nearestEnding(), w = wastedCount();
     const other = n.ending.id !== target && n.k > k
