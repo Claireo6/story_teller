@@ -37,9 +37,9 @@ body{font-family:var(--kai);color:var(--ink)}
 .plaque{position:absolute;left:50%;top:0;width:760px;height:88px;transform:translateX(-50%)}
 .plaque svg{position:absolute;inset:0}
 .plaque .t{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:14px}
-.plaque .over{font:700 13px var(--serif);letter-spacing:.5em;color:var(--gold3);position:absolute;top:13px;left:0;right:0;text-align:center}
-.plaque h1{font:900 26px var(--serif);letter-spacing:.08em;padding-top:14px;color:var(--ink);white-space:nowrap}
-.plaque .sunmark{width:40px;height:40px;margin-top:14px}
+.plaque .over{font:700 13px var(--serif);letter-spacing:.5em;color:var(--gold3);position:absolute;top:13px;left:50%;transform:translateX(-50%);background:#fbf1d6;padding:0 6px 0 calc(6px + .5em);white-space:nowrap}
+.plaque h1{font:900 26px var(--serif);letter-spacing:.08em;padding-top:2px;color:var(--ink);white-space:nowrap}
+.plaque .sunmark{width:40px;height:40px;margin-top:2px;position:static;flex:none}
 .chapter{position:absolute;left:120px;top:22px;display:flex;align-items:center;gap:10px;font:700 17px var(--serif);letter-spacing:.2em}
 .chapter small{display:block;font:400 12px var(--kai);letter-spacing:.3em;color:var(--ink2)}
 .btns{position:absolute;right:120px;top:20px;display:flex;gap:12px}
@@ -172,10 +172,10 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .goal.locked .stamp{color:var(--ink2);border-style:dashed}
 .goal.just{animation:pulse 1.2s ease-out}
 .goal{position:relative}
-.goal.target{border:2.5px solid var(--ink);background:#fffaf0;padding-right:50px}
+.goal.target{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink);background:#fffaf0}
 .goal.on.target{background:linear-gradient(90deg,#f3d27a,#f8e6b0)}
-.goal.target::after{content:"題目";position:absolute;right:8px;top:50%;transform:translateY(-50%);font:700 11px var(--serif);letter-spacing:.1em;
-  background:var(--ink);color:var(--cream);border-radius:9px;padding:1px 7px}
+.goal.target::after{content:"題目";position:absolute;right:14px;top:-7px;font:700 10px/14px var(--serif);letter-spacing:.1em;
+  background:var(--ink);color:var(--cream);border-radius:7px;padding:0 7px}
 @keyframes pulse{30%{transform:scale(1.06)}}
 .goal{padding:5px 8px;margin:3px 0}
 .goal small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
@@ -364,7 +364,6 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
           <path d="M70,48 c10,-14 26,-12 24,0 c-2,10 -14,8 -12,0"/><path d="M690,48 c-10,-14 -26,-12 -24,0 c2,10 14,8 12,0"/>
         </g>
       </svg>
-      <div class="over">題　目</div>
       <div class="t"><svg class="sunmark" viewBox="0 0 40 40"><use href="#ic-sun"/></svg><h1 id="title"></h1><svg class="sunmark" viewBox="0 0 40 40"><use href="#ic-sun"/></svg></div>
     </div>
     <div class="btns">
