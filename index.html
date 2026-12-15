@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>法厄同駕車｜Storyteller 原型</title>
+<style>
+  :root {
+    --desk: #23212b;
+    --paper: #f3ead6;
+    --paper-dark: #e6d9bd;
+    --ink: #2a2420;
+    --ink-soft: #6d6254;
+    --red: #b8342a;
+    --gold: #c9973b;
+    --serif: "Noto Serif TC", "Songti TC", "PMingLiU", "MingLiU", serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: var(--serif);
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse at 50% 30%, #3a3746 0%, var(--desk) 60%, #15141a 100%);
+    background-attachment: fixed;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  /* ---------- 桌面上的小工具列 ---------- */
+  .toolbar {
+    max-width: 1220px; margin: 0 auto; padding: 14px 20px 0;
+    display: flex; justify-content: flex-end; gap: 10px;
+  }
+  .tool {
+    font: inherit; font-size: 13px; color: #d9cfbb;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 6px; padding: 6px 12px; cursor: pointer;
+  }
+  .tool:hover { background: rgba(255,255,255,.12); }
+  .tool option { color: #000; }
+
+  /* ---------- 書本 ---------- */
+  .book {
+    position: relative; max-width: 1180px; margin: 12px auto 0;
+    padding: 34px 46px 40px;
+    background:
+      linear-gradient(90deg, transparent 49.6%, rgba(90,70,40,.18) 50%, transparent 50.4%),
+      radial-gradient(ellipse at 50% 0%, #faf4e6 0%, var(--paper) 55%, var(--paper-dark) 100%);
+    border-radius: 6px 6px 10px 10px;
+    box-shadow:
+      0 0 0 6px #e9dec5, 0 0 0 8px #cbb994,
+      0 30px 60px rgba(0,0,0,.55), inset 0 0 60px rgba(120,90,40,.18);
+  }
+  .book::before {   /* 紙張的雜點質感 */
+    content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+    background-image: radial-gradient(rgba(80,60,30,.07) 1px, transparent 1px);
+    background-size: 5px 5px; mix-blend-mode: multiply;
+  }
+
+  .book-head { text-align: center; position: relative; }
+  .chapter { font-size: 13px; letter-spacing: 6px; color: var(--ink-soft); }
+  .book-head h1 { margin: 4px 0 2px; font-size: 34px; letter-spacing: 8px; font-weight: 900; }
+  .flourish { color: var(--ink-soft); font-size: 14px; letter-spacing: 4px; }
+
+  /* 題目（結局清單） */
+  .goals {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 22px;
+    margin: 14px auto 26px; padding: 10px 18px; max-width: 980px;
+    border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink);
+    font-size: 15px;
+  }
+  .goal { display: flex; align-items: center; gap: 7px; position: relative; }
+  .goal .box {
+    width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 3px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 15px; color: var(--red); font-weight: 900; transform: rotate(-3deg);
+  }
+  .goal.done .text { text-decoration: line-through; text-decoration-color: var(--red); text-decoration-thickness: 2px; }
+  .goal.hidden .text { color: var(--ink-soft); font-style: italic; }
+  .goal.hidden:hover::after {
+    content: attr(data-hint); position: absolute; top: 120%; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: var(--paper); font-size: 12px; padding: 4px 9px;
+    border-radius: 4px; white-space: nowrap; z-index: 5;
+  }
+  .goal.just { animation: tick .9s ease-out; }
+  @keyframes tick { 30% { transform: scale(1.25); } }
+
+  /* ---------- 漫畫格 ---------- */
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px 22px; }
+  .panel { position: relative; }
+  .panel:nth-child(3n+1) { transform: rotate(-.35deg); }
+  .panel:nth-child(3n+2) { transform: rotate(.25deg); }
+  .panel:nth-child(3n)   { transform: rotate(-.15deg); }
+  .panel .num {
+    position: absolute; top: -12px; left: -10px; z-index: 6;
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--paper); border: 2px solid var(--ink);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 900;
+  }
+
+  .stage {
+    position: relative; aspect-ratio: 5 / 3.4; overflow: hidden;
+    background: #fbf7ee;
+    border: 3.5px solid var(--ink); border-radius: 3px 5px 3px 4px;
+    box-shadow: 3px 3px 0 rgba(42,36,32,.25);
+  }
+  .stage .scene-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage .empty-hint {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #b7ab95; font-size: 14px; letter-spacing: 2px; pointer-events: none;
+  }
+  .stage.slot.hover { box-shadow: 0 0 0 4px var(--red); }
+  body.dragging-scene .stage:not(.filled) { background: #fff3e6; }
+  body.dragging-scene .stage:not(.filled) .empty-hint { color: var(--red); }
+
+  .panel.invalid .stage { border-color: var(--red); }
+  .panel.invalid .stage::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(-45deg, rgba(184,52,42,.08) 0 8px, transparent 8px 16px);
+  }
+
+  /* 角色站位 */
+  .spot {
+    position: absolute; bottom: 7%; width: 30%; height: 62%;
+    display: flex; align-items: flex-end; justify-content: center;
+    border-radius: 50% 50% 8px 8px; transition: background .15s;
+  }
+  .spot.actor { left: 6%; }
+  .spot.target { right: 6%; }
+  .spot:not(.filled)::before {
+    content: attr(data-label); position: absolute; bottom: 4px; left: 0; right: 0; text-align: center;
+    font-size: 11px; color: rgba(42,36,32,.45);
+  }
+  .spot:not(.filled)::after {
+    content: ""; position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    width: 44px; height: 64px; border: 2px dashed rgba(42,36,32,.28); border-radius: 22px 22px 6px 6px;
+  }
+  body.dragging-character .spot:not(.filled)::after { border-color: var(--red); }
+  .spot.hover { background: rgba(184,52,42,.13); }
+
+  /* 動作：中間的緞帶 */
+  .act {
+    position: absolute; top: 9%; left: 50%; transform: translateX(-50%);
+    min-width: 84px; height: 34px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .act:not(.filled) {
+    border: 2px dashed rgba(42,36,32,.3); border-radius: 17px;
+    font-size: 11px; color: rgba(42,36,32,.45); background: rgba(255,255,255,.45);
+  }
+  body.dragging-action .act:not(.filled) { border-color: var(--red); color: var(--red); }
+  .act.hover { box-shadow: 0 0 0 3px var(--red); border-radius: 17px; }
+  .ribbon {
+    position: relative; background: var(--ink); color: var(--paper);
+    font-size: 15px; font-weight: 700; letter-spacing: 2px;
+    padding: 5px 16px; white-space: nowrap; cursor: grab;
+    clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
+  }
+  .act .arrow {
+    position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+    font-size: 18px; color: var(--ink); line-height: 1; margin-top: 2px;
+  }
+
+  /* 人偶 */
+  .figure { position: relative; display: flex; flex-direction: column; align-items: center; cursor: grab; touch-action: none; }
+  .figure svg { width: 64px; height: 86px; overflow: visible; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.15)); }
+  .figure .name {
+    font-size: 12px; font-weight: 700; background: rgba(251,247,238,.85);
+    padding: 0 5px; border-radius: 3px; margin-top: -2px;
+  }
+  .figure.dead svg { transform: rotate(-82deg) translate(-18px, 6px); filter: grayscale(1); opacity: .65; }
+  .bubble {
+    position: absolute; top: -26px; right: -14px; z-index: 3;
+    background: #fff; border: 2px solid var(--ink); border-radius: 50%;
+    width: 32px; height: 28px; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; animation: bob 2.4s ease-in-out infinite;
+  }
+  .bubble::after {
+    content: ""; position: absolute; bottom: -7px; left: 6px;
+    border: 5px solid transparent; border-top: 7px solid var(--ink); transform: rotate(18deg);
+  }
+  @keyframes bob { 50% { transform: translateY(-3px); } }
+
+  /* 圖說 */
+  .caption {
+    margin-top: 8px; min-height: 62px; padding: 0 4px;
+    font-size: 14px; line-height: 1.6; text-align: center;
+  }
+  .caption.none, .caption.empty { color: var(--ink-soft); font-style: italic; }
+  .caption.invalid { color: var(--red); }
+  .caption .event { margin-top: 3px; font-size: 13px; color: #5b4a8a; font-weight: 700; }
+  .caption .unlocks { margin-top: 3px; font-size: 12px; color: var(--gold); font-weight: 700; }
+  .caption.fresh-text { animation: ink .7s ease-out; }
+  @keyframes ink { from { opacity: 0; filter: blur(3px); } }
+
+  /* 結局印章 */
+  .stamp {
+    position: absolute; right: -8px; bottom: -10px; z-index: 7;
+    border: 3px solid var(--red); color: var(--red); border-radius: 6px;
+    padding: 2px 10px; font-size: 15px; font-weight: 900; letter-spacing: 3px;
+    background: rgba(243,234,214,.75); transform: rotate(-10deg);
+    animation: stamp .45s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes stamp { from { transform: rotate(-10deg) scale(2.4); opacity: 0; } }
+
+  /* ---------- 桌面上的素材 ---------- */
+  .drawer { max-width: 1180px; margin: 30px auto 0; padding: 0 20px 50px; }
+  .drawer-row { display: flex; align-items: center; gap: 18px; margin-bottom: 16px; }
+  .drawer-row h3 {
+    width: 46px; flex-shrink: 0; margin: 0; color: #a99f8b;
+    font-size: 14px; letter-spacing: 3px; writing-mode: vertical-rl; text-align: center;
+  }
+  .drawer-row .items { display: flex; flex-wrap: wrap; gap: 14px; }
+
+  .piece { position: relative; cursor: grab; touch-action: none; transition: transform .15s; }
+  .piece:hover { transform: translateY(-3px); }
+  .piece.locked { cursor: not-allowed; }
+  .piece.locked:hover { transform: none; }
+  .piece.fresh { animation: glow 1.8s ease-out; }
+  @keyframes glow {
+    0% { transform: scale(1); filter: drop-shadow(0 0 0 #ffd27a); }
+    20% { transform: scale(1.18); filter: drop-shadow(0 0 14px #ffd27a); }
+    100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); }
+  }
+
+  /* 角色棋子 */
+  .piece.character { width: 76px; text-align: center; }
+  .piece.character .token {
+    width: 64px; height: 64px; margin: 0 auto; border-radius: 50%;
+    background: var(--paper); border: 3px solid #e9dec5;
+    box-shadow: 0 4px 10px rgba(0,0,0,.45); overflow: hidden;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .piece.character .token svg { width: 52px; height: 70px; margin-bottom: -12px; }
+  .piece .label { display: block; margin-top: 5px; font-size: 13px; color: #e9dec5; }
+
+  /* 場景卡 */
+  .piece.scene .thumb {
+    width: 112px; height: 72px; border: 3px solid #e9dec5; border-radius: 4px;
+    overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,.45); background: #fbf7ee;
+  }
+  .piece.scene .thumb svg { width: 100%; height: 100%; display: block; }
+  .piece.scene { text-align: center; }
+
+  /* 動作籤 */
+  .piece.action .tag {
+    display: inline-block; background: var(--paper); color: var(--ink);
+    font-size: 15px; font-weight: 700; letter-spacing: 1px;
+    padding: 7px 14px 7px 20px; border-radius: 3px;
+    box-shadow: 0 4px 10px rgba(0,0,0,.45);
+    clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%);
+  }
+  .piece.action .tag::before {
+    content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--desk); margin-right: 8px; vertical-align: middle;
+  }
+  .piece.action .who { display: block; font-size: 11px; color: #a99f8b; margin-top: 4px; text-align: center; }
+
+  .piece.locked .token, .piece.locked .thumb, .piece.locked .tag { filter: grayscale(1) brightness(.45); }
+  .piece.locked .label, .piece.locked .who { color: #6c6559; }
+  .piece.locked::after {
+    content: "🔒"; position: absolute; top: -6px; right: -6px; font-size: 14px;
+  }
+
+  .help { color: #8d8474; font-size: 12px; text-align: center; margin-top: 10px; }
+
+  /* 拖曳中 */
+  .ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; transform: rotate(-5deg) scale(1.1); }
+  .ghost .label, .ghost .who { display: none !important; }
+
+  /* ---------- 彈出：結局、封面 ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 500; display: none;
+    align-items: center; justify-content: center; background: rgba(10,9,14,.6);
+  }
+  .overlay.show { display: flex; }
+
+  .end-card {
+    position: relative; width: min(460px, 90vw); padding: 36px 30px 26px; text-align: center;
+    background: var(--paper); border-radius: 4px; box-shadow: 0 30px 60px rgba(0,0,0,.6);
+  }
+  .big-stamp {
+    display: inline-block; border: 5px double var(--red); color: var(--red);
+    padding: 10px 26px; transform: rotate(-6deg); border-radius: 8px;
+    animation: stamp .5s cubic-bezier(.2,1.6,.4,1);
+  }
+  .big-stamp .k { font-size: 13px; letter-spacing: 6px; }
+  .big-stamp .n { font-size: 26px; font-weight: 900; letter-spacing: 3px; margin-top: 2px; }
+  .end-card p { color: var(--ink-soft); margin: 18px 0 4px; }
+  .btns { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+  .btn {
+    font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+    padding: 7px 18px; background: transparent; color: var(--ink);
+    border: 2px solid var(--ink); border-radius: 3px;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+
+  .cover {
+    width: min(420px, 88vw); aspect-ratio: 3 / 4; position: relative;
+    background: radial-gradient(ellipse at 40% 30%, #8c2f2a, #5a1b19 70%, #3d1211);
+    border-radius: 4px 12px 12px 4px; box-shadow: inset 14px 0 18px rgba(0,0,0,.4), 0 30px 70px rgba(0,0,0,.7);
+    color: #e8c77d; text-align: center; padding: 40px 34px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    animation: rise .5s ease-out;
+  }
+  @keyframes rise { from { transform: translateY(30px); opacity: 0; } }
+  .cover::before {
+    content: ""; position: absolute; inset: 16px; border: 2px solid #c9a35a; outline: 1px solid #c9a35a;
+    outline-offset: 5px; border-radius: 2px; pointer-events: none;
+  }
+  .cover .series { font-size: 12px; letter-spacing: 8px; opacity: .85; }
+  .cover h2 { font-size: 40px; letter-spacing: 10px; margin: 16px 0 6px; font-weight: 900; }
+  .cover .sun { font-size: 54px; margin: 8px 0; filter: sepia(1) saturate(2); }
+  .cover p { font-size: 14px; line-height: 1.9; color: #e7d4ab; margin: 10px 0 24px; }
+  .cover .btn { color: #e8c77d; border-color: #c9a35a; position: relative; z-index: 1; }
+  .cover .btn:hover { background: rgba(201,163,90,.15); }
+
+  @media (max-width: 960px) { .board { grid-template-columns: repeat(2, 1fr); } .book { padding: 26px 22px 30px; } }
+  @media (max-width: 620px) { .board { grid-template-columns: 1fr; } .book-head h1 { font-size: 26px; } }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button class="tool" id="btnReset">↺ 清空格子</button>
+  <select class="tool" id="routeSelect" title="開發用：直接載入 A 寫的路線">
+    <option value="">開發用：載入路線…</option>
+  </select>
+</div>
+
+<section class="book">
+  <div class="book-head">
+    <div class="chapter">第 一 章 ・ 希 臘 神 話</div>
+    <h1>法厄同駕車</h1>
+    <div class="flourish">～ 寫出所有結局 ～</div>
+  </div>
+  <div class="goals" id="goals"></div>
+  <div class="board" id="board"></div>
+</section>
+
+<section class="drawer" id="drawer"></section>
+
+<div class="overlay" id="overlay"><div id="modal"></div></div>
+
+
+<!-- B 的關卡資料和規則引擎 -->
+<script src="level1.js"></script>
+<script src="engine.js"></script>
+
+<!-- =====================================================================
+     介面設定（C）：只跟「畫面長怎樣」有關，劇情和規則都在 level1.js
+     ===================================================================== -->
+<script>
+const LEVEL = LEVEL1;
+
+const CHAR_COLOR = {
+  "法厄同": "#f0954f", "赫利歐斯": "#f6c945", "克呂墨涅": "#d59ad0", "宙斯": "#7fa7e6", "眾人": "#b9b2a6",
+};
+
+// 題目清單上，還沒達成時的提示
+const GOAL_HINT = {
+  "原型結局": "照著神話原本的樣子發展",
+  "雪恥——證明神力": "如果法厄同先學會駕駛呢？",
+  "弒父": "如果父親反悔了呢？",
+  "宙斯死亡": "如果換宙斯來開太陽車？",
+  "雪恥——殺死眾人 或 得到太陽神的認可": "如果法厄同根本不去找父親？",
+};
+
+// 引擎回傳的表情 → 頭上的對話泡泡（平靜不顯示；死亡改成人偶倒下）
+const MOOD_BUBBLE = {
+  "懷疑": "❓", "期待": "✨", "興奮": "😆", "憤怒": "💢", "失控": "💥", "專注": "🎯",
+  "自豪": "😤", "驚慌": "😱", "重傷": "🩹", "自信": "😎", "冷酷": "😒", "感動": "🥲",
+  "得意": "😏", "釋懷": "😌", "驚恐": "😨", "慈愛": "💗", "擔憂": "😟", "慌張": "💦",
+  "嘲笑": "🤭", "愧疚": "😔", "恐懼": "😨", "震驚": "😲",
+};
+
+// D 的圖畫好之後放這裡，格式：ASSETS["角色_表情"] = "圖片路徑"
+// 例：ASSETS["法厄同_平靜"] = "img/phaethon.png"; ASSETS["法厄同_懷疑"] = "img/phaethon_doubt.png";
+// 找不到某個表情的圖，會改用該角色「平靜」的圖；連平靜都沒有，就用程式畫的暫代人偶
+const ASSETS = {};
+
+// 開發用：A 的 6 條故事線，[主角, 對象, 場景, 動作]
+const OPEN = [["眾人", "法厄同", "人間", "嘲笑"], ["法厄同", "克呂墨涅", "人間", "尋找"]];
+const PROMISE = ["赫利歐斯", "法厄同", "太陽神宮殿", "承諾"];
+const ROUTES = {
+  "原型結局": [...OPEN, PROMISE, ["法厄同", null, "天空", "駕駛太陽車"], ["宙斯", "法厄同", "天空", "懲罰"], ["法厄同", null, "人間", "死亡"]],
+  "雪恥——證明神力": [...OPEN, PROMISE, ["法厄同", "赫利歐斯", "天空", "學習"], ["法厄同", null, "天空", "駕駛太陽車"], ["法厄同", "眾人", "人間", "雪恥"]],
+  "弒父": [...OPEN, PROMISE, ["赫利歐斯", "法厄同", "太陽神宮殿", "拒絕"], ["法厄同", "赫利歐斯", "太陽神宮殿", "攻擊"], ["赫利歐斯", null, "太陽神宮殿", "死亡"]],
+  "宙斯死亡": [...OPEN, PROMISE, ["法厄同", null, "天空", "駕駛太陽車"], ["宙斯", "法厄同", "天空", "接管"], ["宙斯", null, "天空", "死亡"]],
+  "雪恥——懲罰眾人": [...OPEN, ["法厄同", "克呂墨涅", "人間", "學習"], ["眾人", "法厄同", "人間", "支持"], ["法厄同", "眾人", "人間", "懲罰"], ["法厄同", null, "人間", "雪恥"]],
+  "雪恥——父親認可": [...OPEN, ["法厄同", "克呂墨涅", "人間", "學習"], ["眾人", "法厄同", "人間", "支持"], ["赫利歐斯", "法厄同", "人間", "父親的認可"], ["法厄同", null, "人間", "雪恥"]],
+};
+</script>
+
+<!-- =====================================================================
+     介面程式（C）
+     ===================================================================== -->
+<script>
+const PANEL_COUNT = LEVEL.panelCount;
+let panels = emptyPanels();
+let result = null;             // StoryEngine.evaluate 的結果
+let avail = null;              // StoryEngine.getAvailable 的結果（6 格之後能用的卡）
+let prevUnlockedKeys = null;   // 判斷哪些卡是「剛解鎖」
+let prevTexts = [];            // 判斷哪些圖說是新出現的
+let prevEndingIds = new Set(); // 判斷哪個結局是剛達成的
+let justDone = null;
+let collected = loadCollected();   // 已達成的題目（goal 名稱）
+
+const $ = sel => document.querySelector(sel);
+
+function emptyPanels() {
+  return Array.from({ length: PANEL_COUNT }, () => ({ scene: null, actor: null, target: null, action: null }));
+}
+function loadCollected() {
+  try { return new Set(JSON.parse(localStorage.getItem("phaethon-goals") || "[]")); }
+  catch { return new Set(); }
+}
+function saveCollected() {
+  try { localStorage.setItem("phaethon-goals", JSON.stringify([...collected])); } catch {}
+}
+
+// 引擎要的格式：空格放 null
+function enginePanels() {
+  return panels.map(p => (p.actor || p.scene || p.action || p.target)
+    ? { actor: p.actor, target: p.target || null, scene: p.scene, action: p.action } : null);
+}
+
+/* =========================================================
+   插圖（暫代 D 的美術，全部用 SVG 畫）
+   ========================================================= */
+const INK = "#2a2420";
+
+function sceneSVG(id) {
+  const s = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
+  if (id === "人間") return `
+    <svg class="scene-art" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice">
+      <rect width="300" height="200" fill="#f6efd9"/>
+      <circle cx="240" cy="46" r="18" fill="#f4c86a" ${s}/>
+      <path d="M0 140 Q60 105 120 132 T240 120 T300 128 V200 H0Z" fill="#b9cf8f" ${s}/>
+      <path d="M0 165 Q80 140 160 160 T300 152 V200 H0Z" fill="#9dbb75" ${s}/>
+      <path d="M38 132 v-22 l14 -12 l14 12 v22" fill="#efe3c8" ${s}/>
+      <path d="M78 128 v-16 l10 -9 l10 9 v16" fill="#efe3c8" ${s}/>
+      <path d="M215 124 v-18 l12 -10 l12 10 v18" fill="#efe3c8" ${s}/>
+    </svg>`;
+  if (id === "太陽神宮殿") return `
+    <svg class="scene-art" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice">
+      <rect width="300" height="200" fill="#f9e3a8"/>
+      <g stroke="#e0a93e" stroke-width="3" opacity=".6">
+        ${Array.from({ length: 12 }, (_, i) => {
+          const a = i * Math.PI / 6;
+          return `<line x1="${150 + 40 * Math.cos(a)}" y1="${62 + 40 * Math.sin(a)}" x2="${150 + 160 * Math.cos(a)}" y2="${62 + 160 * Math.sin(a)}"/>`;
+        }).join("")}
+      </g>
+      <circle cx="150" cy="62" r="30" fill="#f6b93b" ${s}/>
+      <path d="M40 92 L150 52 L260 92 Z" fill="#f3e7c8" ${s}/>
+      <rect x="46" y="92" width="208" height="12" fill="#f3e7c8" ${s}/>
+      ${[62, 104, 146, 188, 230].map(x => `<rect x="${x - 7}" y="104" width="14" height="64" fill="#fbf4e1" ${s}/>`).join("")}
+      <rect x="30" y="168" width="240" height="12" fill="#efe1bd" ${s}/>
+      <rect x="0" y="180" width="300" height="20" fill="#e4cf9c" ${s}/>
+    </svg>`;
+  return `
+    <svg class="scene-art" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice">
+      <rect width="300" height="200" fill="#bfdcec"/>
+      <rect y="100" width="300" height="100" fill="#dcecf1"/>
+      <circle cx="60" cy="48" r="20" fill="#f6c453" ${s}/>
+      <path d="M150 60 q8 -18 26 -10 q16 -10 26 6 q16 2 12 16 h-70 q-8 -10 6 -12z" fill="#fff" ${s}/>
+      <path d="M20 150 q10 -16 28 -8 q14 -12 28 2 q16 0 14 14 h-74 q-8 -6 4 -8z" fill="#fff" ${s}/>
+      <path d="M200 160 q10 -16 28 -8 q14 -12 28 2 q16 0 14 14 h-74 q-8 -6 4 -8z" fill="#fff" ${s}/>
+      <path d="M90 104 q40 -30 120 -20" fill="none" stroke="#e88b3a" stroke-width="2.5" stroke-dasharray="6 6"/>
+    </svg>`;
+}
+
+function figureSVG(id) {
+  const color = CHAR_COLOR[id] || "#ccc";
+  const s = `stroke="${INK}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"`;
+  const face = (cx, cy) => `<circle cx="${cx - 4}" cy="${cy}" r="1.6" fill="${INK}"/><circle cx="${cx + 4}" cy="${cy}" r="1.6" fill="${INK}"/>`;
+  const person = (x = 32, c = color) => `
+    <path d="M${x - 15} 84 Q${x - 14} 48 ${x} 46 Q${x + 14} 48 ${x + 15} 84 Z" fill="${c}" ${s}/>
+    <circle cx="${x}" cy="32" r="13" fill="#f6dcc0" ${s}/>
+    ${face(x, 32)}`;
+
+  if (id === "赫利歐斯") return `<svg viewBox="0 0 64 86">
+    <g stroke="#e0a93e" stroke-width="3" stroke-linecap="round">
+      ${[-70, -40, -10, 20, 50].map(d => {
+        const r = d * Math.PI / 180;
+        return `<line x1="${32 + 15 * Math.sin(r)}" y1="${32 - 15 * Math.cos(r)}" x2="${32 + 24 * Math.sin(r)}" y2="${32 - 24 * Math.cos(r)}"/>`;
+      }).join("")}
+    </g>${person()}</svg>`;
+  if (id === "宙斯") return `<svg viewBox="0 0 64 86">${person()}
+    <path d="M21 36 Q32 58 43 36 Q38 44 32 44 Q26 44 21 36Z" fill="#eef0f4" ${s}/>
+    <path d="M44 6 l-6 10 h6 l-5 10" fill="none" stroke="#e0a93e" stroke-width="3" stroke-linejoin="round"/></svg>`;
+  if (id === "克呂墨涅") return `<svg viewBox="0 0 64 86">
+    <path d="M17 34 Q17 16 32 16 Q47 16 47 34 L49 56 Q40 50 32 50 Q24 50 15 56Z" fill="#6b4a3a" ${s}/>
+    ${person()}</svg>`;
+  if (id === "眾人") return `<svg viewBox="0 0 64 86">
+    <g opacity=".85">${person(16, "#a39b8e")}</g>
+    <g opacity=".85">${person(48, "#a39b8e")}</g>
+    ${person(32, "#c9c2b6")}</svg>`;
+  return `<svg viewBox="0 0 64 86">${person()}
+    <path d="M19 28 Q22 14 34 17 Q44 16 45 28 Q38 21 30 24 Q24 24 19 28Z" fill="#c98a3a" ${s}/></svg>`;
+}
+
+function figureArt(id, mood) {
+  const src = ASSETS[`${id}_${mood || "平靜"}`] || ASSETS[`${id}_平靜`];
+  return src ? `<img src="${src}" alt="${id}" style="width:64px;height:86px;object-fit:contain">` : figureSVG(id);
+}
+
+/* =========================================================
+   畫面：書頁上的題目
+   ========================================================= */
+function renderGoals() {
+  $("#goals").innerHTML = LEVEL.goals.map(g => {
+    const done = collected.has(g);
+    return `<div class="goal ${done ? "done" : "hidden"} ${justDone === g ? "just" : ""}" data-hint="提示：${GOAL_HINT[g] || "？"}">
+      <span class="box">${done ? "✓" : ""}</span>
+      <span class="text">${done ? g : "？？？"}</span></div>`;
+  }).join("");
+}
+
+/* =========================================================
+   畫面：漫畫格
+   ========================================================= */
+function renderBoard() {
+  $("#board").innerHTML = panels.map((p, i) => {
+    const r = result.panels[i];
+    const ending = result.endings.find(e => e.atPanel === i);
+    const cls = r.status === "locked" ? "invalid" : "";
+    const stamp = ending ? `<div class="stamp">${ending.title.split(/[：—]/)[0]}</div>` : "";
+
+    return `
+    <article class="panel ${cls}">
+      <span class="num">${i + 1}</span>
+      <div class="stage slot ${p.scene ? "filled" : ""}" data-panel="${i}" data-field="scene" data-accept="scene">
+        ${p.scene ? sceneSVG(p.scene) : `<div class="empty-hint">拖入場景</div>`}
+        ${spotHTML(i, "actor", "主角", p.actor, r.after)}
+        ${spotHTML(i, "target", "對象", p.target, r.after)}
+        <div class="act slot ${p.action ? "filled" : ""}" data-panel="${i}" data-field="action" data-accept="action">
+          ${p.action ? `<div class="ribbon">${p.action}</div>${p.target ? `<span class="arrow">↘</span>` : ""}` : "動作"}
+        </div>
+      </div>
+      ${captionHTML(p, r, i)}
+      ${stamp}
+    </article>`;
+  }).join("");
+  prevTexts = result.panels.map(r => r.text || "");
+}
+
+// 顯示角色：用「這一格結束時」的表情和生死
+function spotHTML(i, field, label, charId, after) {
+  let inner = "";
+  if (charId) {
+    const mood = after.moods[charId];
+    const dead = after.alive[charId] === false;
+    const b = !dead && MOOD_BUBBLE[mood] ? `<span class="bubble" title="${mood}">${MOOD_BUBBLE[mood]}</span>` : "";
+    inner = `<div class="figure ${dead ? "dead" : ""}" title="${charId}：${mood}">${b}${figureArt(charId, mood)}<span class="name">${charId}</span></div>`;
+  }
+  return `<div class="spot ${field} slot ${charId ? "filled" : ""}" data-panel="${i}" data-field="${field}"
+            data-accept="character" data-label="${label}">${inner}</div>`;
+}
+
+function unlockLabel(u) {
+  return u.type === "scene" ? `場景「${u.scene}」` : `${u.who}：「${u.action}」`;
+}
+
+function captionHTML(p, r, i) {
+  const fresh = r.text && r.text !== prevTexts[i] ? "fresh-text" : "";
+  if (r.status === "empty") {
+    const any = p.scene || p.actor || p.target || p.action;
+    return `<div class="caption empty">${any ? "……" : ""}</div>`;
+  }
+  if (r.status === "locked") return `<div class="caption invalid ${fresh}">${r.text}</div>`;
+  if (r.status === "nothing") return `<div class="caption none ${fresh}">${r.text}</div>`;
+  const events = r.events.map(e => `<div class="event">👽 ${e.text}</div>`).join("");
+  const unlocks = r.unlocked.length ? `<div class="unlocks">✦ 解鎖 ${r.unlocked.map(unlockLabel).join("、")}</div>` : "";
+  return `<div class="caption ${fresh}">${r.text}${events}${unlocks}</div>`;
+}
+
+/* =========================================================
+   畫面：桌上的素材
+   ========================================================= */
+function pieceHTML(type, id, unlocked, who) {
+  const lock = unlocked ? "" : "locked";
+  const key = `${type}:${id}`;
+  if (type === "character")
+    return `<div class="piece character ${lock}" data-type="character" data-id="${id}" data-key="${key}">
+      <div class="token">${figureArt(id)}</div><span class="label">${id}</span></div>`;
+  if (type === "scene")
+    return `<div class="piece scene ${lock}" data-type="scene" data-id="${id}" data-key="${key}">
+      <div class="thumb">${unlocked ? sceneSVG(id) : ""}</div><span class="label">${unlocked ? id : "？？？"}</span></div>`;
+  return `<div class="piece action ${lock}" data-type="action" data-id="${id}" data-key="${key}">
+    <span class="tag">${id}</span><span class="who">${unlocked ? who : "尚未解鎖"}</span></div>`;
+}
+
+function renderDrawer() {
+  const keys = new Set();
+  // 角色永遠可以拿（死掉的角色在後面的格子會由引擎判定沒事發生）
+  const chars = LEVEL.characters.map(c => { keys.add(`character:${c}`); return pieceHTML("character", c, true); }).join("");
+  const scenes = LEVEL.scenes.map(s => {
+    const ok = avail.scenes.includes(s);
+    if (ok) keys.add(`scene:${s}`);
+    return pieceHTML("scene", s, ok);
+  }).join("");
+  const actions = LEVEL.actions.map(a => {
+    const who = LEVEL.characters.filter(c => avail.actionsByCharacter[c].includes(a));
+    const ok = who.length > 0;
+    if (ok) keys.add(`action:${a}`);
+    return pieceHTML("action", a, ok, who.join("、"));
+  }).join("");
+
+  $("#drawer").innerHTML = `
+    <div class="drawer-row"><h3>角色</h3><div class="items">${chars}</div></div>
+    <div class="drawer-row"><h3>場景</h3><div class="items">${scenes}</div></div>
+    <div class="drawer-row"><h3>動作</h3><div class="items">${actions}</div></div>
+    <p class="help">把素材拖進書裡的漫畫格。格子裡的東西可以拖到別格，拖出書外或雙擊就會移除。</p>`;
+
+  if (prevUnlockedKeys) {
+    for (const k of keys) if (!prevUnlockedKeys.has(k)) {
+      const el = document.querySelector(`#drawer .piece[data-key="${CSS.escape(k)}"]`);
+      if (el) el.classList.add("fresh");
+    }
+  }
+  prevUnlockedKeys = keys;
+}
+
+/* =========================================================
+   每次格子變動就把 6 格全部丟給 B 的引擎重算
+   ========================================================= */
+function update() {
+  const input = enginePanels();
+  result = StoryEngine.evaluate(LEVEL, input);
+  avail = StoryEngine.getAvailable(LEVEL, input, PANEL_COUNT);
+  justDone = null;
+
+  // 找出這次新達成的結局
+  const ids = new Set(result.endings.map(e => e.id));
+  const fresh = result.endings.find(e => !prevEndingIds.has(e.id));
+  prevEndingIds = ids;
+  if (fresh) {
+    const isNew = !collected.has(fresh.goal);
+    collected.add(fresh.goal);
+    saveCollected();
+    if (isNew) justDone = fresh.goal;
+    setTimeout(() => showEnding(fresh, isNew), 700);
+  }
+
+  renderGoals();
+  renderBoard();
+  renderDrawer();
+}
+
+/* =========================================================
+   拖放（pointer 事件，滑鼠和觸控都能用）
+   ========================================================= */
+let drag = null;
+
+document.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const piece = e.target.closest("#drawer .piece");
+  if (piece) {
+    if (piece.classList.contains("locked")) return;
+    return startDrag(e, piece.dataset.type, piece.dataset.id, null);
+  }
+  // 格子裡的東西：先找人偶或緞帶，找不到才算抓到場景
+  const inner = e.target.closest(".figure, .ribbon");
+  const slot = inner ? inner.closest(".slot") : e.target.closest(".stage.filled");
+  if (slot) {
+    const i = +slot.dataset.panel, field = slot.dataset.field;
+    startDrag(e, slot.dataset.accept, panels[i][field], { panel: i, field });
+  }
+});
+
+function startDrag(e, type, id, from) {
+  e.preventDefault();
+  const ghost = document.createElement("div");
+  ghost.className = "ghost";
+  ghost.innerHTML = pieceHTML(type, id, true, "");
+  document.body.appendChild(ghost);
+  drag = { type, id, from, ghost, startX: e.clientX, startY: e.clientY, moved: false };
+  document.body.classList.add(`dragging-${type}`);
+  moveGhost(e.clientX, e.clientY);
+}
+
+function moveGhost(x, y) {
+  const g = drag.ghost;
+  g.style.left = `${x - g.offsetWidth / 2}px`;
+  g.style.top = `${y - g.offsetHeight / 2}px`;
+}
+
+// 找出滑鼠底下「能接這種卡」的槽位（場景格會包住人偶站位，所以要往外找）
+function slotUnder(x, y, type) {
+  const el = document.elementFromPoint(x, y);
+  return el ? el.closest(`.slot[data-accept="${type}"]`) : null;
+}
+
+document.addEventListener("pointermove", e => {
+  if (!drag) return;
+  if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 4) drag.moved = true;
+  moveGhost(e.clientX, e.clientY);
+  document.querySelectorAll(".slot.hover").forEach(s => s.classList.remove("hover"));
+  const slot = slotUnder(e.clientX, e.clientY, drag.type);
+  if (slot) slot.classList.add("hover");
+});
+
+document.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  d.ghost.remove();
+  document.body.classList.remove(`dragging-${d.type}`);
+  document.querySelectorAll(".slot.hover").forEach(s => s.classList.remove("hover"));
+  if (!d.moved) return;
+
+  const slot = slotUnder(e.clientX, e.clientY, d.type);
+  if (slot) {
+    const i = +slot.dataset.panel, field = slot.dataset.field;
+    const existing = panels[i][field];
+    panels[i][field] = d.id;
+    if (d.from && !(d.from.panel === i && d.from.field === field)) {
+      panels[d.from.panel][d.from.field] = existing || null;   // 交換
+    }
+  } else if (d.from) {
+    panels[d.from.panel][d.from.field] = null;   // 拖出去 = 移除
+  }
+  update();
+});
+
+document.addEventListener("pointercancel", () => {
+  if (!drag) return;
+  drag.ghost.remove();
+  document.body.classList.remove(`dragging-${drag.type}`);
+  drag = null;
+});
+
+document.addEventListener("dblclick", e => {
+  const inner = e.target.closest(".figure, .ribbon");
+  const slot = inner ? inner.closest(".slot") : e.target.closest(".stage.filled");
+  if (!slot) return;
+  panels[+slot.dataset.panel][slot.dataset.field] = null;
+  update();
+});
+
+/* =========================================================
+   彈出畫面
+   ========================================================= */
+function openModal(html) { $("#modal").innerHTML = html; $("#overlay").classList.add("show"); }
+function closeModal() { $("#overlay").classList.remove("show"); }
+$("#overlay").addEventListener("click", e => { if (e.target.id === "overlay") closeModal(); });
+
+function showEnding(ending, isNew) {
+  openModal(`
+    <div class="end-card">
+      <div class="big-stamp"><div class="k">${isNew ? "新 結 局" : "結 局"}</div><div class="n">${ending.title}</div></div>
+      <p>已寫出 ${collected.size} / ${LEVEL.goals.length} 個結局</p>
+      <div class="btns">
+        <button class="btn" onclick="closeModal()">繼續改寫</button>
+        <button class="btn primary" onclick="resetBoard();closeModal()">重新開始</button>
+      </div>
+    </div>`);
+}
+
+function showCover() {
+  openModal(`
+    <div class="cover">
+      <div class="series">STORYTELLER ・ 希臘神話</div>
+      <div class="sun">☀</div>
+      <h2>${LEVEL.title}</h2>
+      <p>被眾人嘲笑的少年，<br>渴望證明自己是太陽神之子。<br>翻開書頁，改寫他的命運。</p>
+      <button class="btn" onclick="closeModal()">翻開故事</button>
+    </div>`);
+}
+
+function resetBoard() {
+  panels = emptyPanels();
+  prevUnlockedKeys = null;
+  update();
+}
+
+/* ---------- 工具列 ---------- */
+$("#btnReset").addEventListener("click", resetBoard);
+const routeSelect = $("#routeSelect");
+for (const name in ROUTES) routeSelect.insertAdjacentHTML("beforeend", `<option>${name}</option>`);
+routeSelect.addEventListener("change", () => {
+  const route = ROUTES[routeSelect.value];
+  routeSelect.value = "";
+  if (!route) return;
+  panels = route.map(([actor, target, scene, action]) => ({ actor, target, scene, action }));
+  update();
+});
+
+update();
+showCover();
+</script>
+</body>
+</html>
