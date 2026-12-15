@@ -289,6 +289,8 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .why .note{font-size:14px;color:var(--ink2);margin-top:10px}
 .why.myth ol{margin:4px 0 0;padding-left:1.6em}
 .why.myth li{padding:3px 4px;margin:2px 0;background:none;border:0;border-radius:0}
+.why.myth li.ok{color:var(--ink2);text-decoration:line-through;text-decoration-color:var(--gold3)}
+.why.myth li.next{background:#fff3c0;border-radius:8px;font-weight:700}
 .why.myth li em{font-style:normal;font-weight:900;color:var(--terra)}
 .cell .warnflag{cursor:help}
 
@@ -329,6 +331,31 @@ body.dragging-character .cell .z-target:not(.filled){background:rgba(200,85,61,.
 .provs{display:flex;gap:10px}
 .provs .pill{font-size:14px;padding:6px 16px}
 .form .result{white-space:pre-line;margin-top:12px;padding:8px 12px;border-radius:10px;background:var(--cream);border:1.5px dashed var(--gold3);font-size:14px;min-height:40px}
+
+/* 完整故事頁、提示 */
+.modal.finale{width:min(860px,94vw);max-height:88vh;overflow-y:auto;padding:28px 36px 22px;scrollbar-width:thin;scrollbar-color:var(--gold3) transparent}
+.finalebook h2{font-size:32px}
+.finalebook .epi{font-size:17px;line-height:1.9;text-align:left;margin-top:12px;padding:12px 18px;background:var(--cream);border:2px solid var(--gold2);border-radius:12px}
+.finalebook .epi.dim{color:var(--ink2);font-size:15px}
+.finalebook .epi.loading::after{content:"……";animation:blink 1s steps(1) infinite}
+.finalebook .epi .ai,.cap .story .ai{display:inline-block;font:700 10px var(--serif);letter-spacing:.1em;color:#fff;background:var(--teal);border-radius:8px;padding:0 6px;margin-right:6px;vertical-align:2px}
+.finalebook .sec{font:900 15px var(--serif);letter-spacing:.3em;color:var(--gold3);margin:16px 0 6px}
+.finalebook .lines{list-style:none;text-align:left}
+.finalebook .lines li{display:grid;grid-template-columns:40px 1fr;gap:8px;padding:6px 4px;border-bottom:1px dashed var(--gold3);font-size:14.5px;line-height:1.6}
+.finalebook .lines li b{font:700 16px "Cinzel Decorative",var(--serif);color:var(--gold3);text-align:center}
+.finalebook .lines li .who{display:block;font:700 13px var(--serif);letter-spacing:.08em}
+.finalebook .lines li .who em{font-style:normal;color:var(--terra);margin:0 .3em}
+.finalebook .lines li.dim{color:var(--ink2)}
+.finalebook .bigseal{margin-top:16px}
+.verdict{margin-top:16px;padding:12px 18px;border:2px dashed var(--terra);border-radius:12px;background:#fbeee4;text-align:left}
+.verdict h4{font:900 17px var(--serif);letter-spacing:.15em;color:var(--terra)}
+.verdict p{font-size:15px;margin-top:6px}
+.verdict .small{font-size:13.5px;color:var(--ink2)}
+.bar{height:12px;border:2px solid var(--ink);border-radius:8px;background:var(--cream);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold2),var(--terra))}
+.barlabel{font:700 13px var(--serif);color:var(--ink2);margin-top:4px;letter-spacing:.1em}
+.goalsub{font-size:11.5px;line-height:1.5;color:var(--teal);text-align:center;margin:-2px 0 4px;letter-spacing:.04em}
+.goal{padding:4px 8px;margin:2px 0}
 </style>
 </head>
 <body>
@@ -778,6 +805,7 @@ function renderGoals() {
       <small>${done ? sub : hint}</small></div></div>`;
   }).join("") + `<div class="count">已寫出 ${collected.size} / ${LEVEL.endings.length}</div>`;
   $("title").textContent = ENDING_SUB[target][1];   // 上方題目＝目前選的結局的 if 線
+  $("goals").insertAdjacentHTML("afterbegin", `<div class="goalsub">點一個結局設為題目，看這條路線的提示</div>`);
 }
 
 function renderSide() {
@@ -868,12 +896,19 @@ function update() {
   const ids = new Set(result.endings.map(e => e.id));
   const fresh = result.endings.find(e => !prevEndings.has(e.id));
   prevEndings = ids;
+  let finale = null;
   if (fresh) {
     const isNew = !collected.has(fresh.id);
     collected.add(fresh.id); saveCollected();
     if (isNew) justDone = fresh.id;
-    if (story !== null) pendingEnding = [fresh, isNew];        // 先看故事卡，關掉後才跳結局
-    else setTimeout(() => showEnding(fresh, isNew), 800);
+    finale = { ending: fresh, isNew };
+  } else if (story !== null && result.panels.every(r => r.status === "ok" || r.status === "nothing")
+             && JSON.stringify(panels) !== lastFinaleSig) {
+    finale = { ending: null, isNew: false };                  // 六格都排滿了，但沒有達成結局
+  }
+  if (finale) {
+    if (story !== null) pendingEnding = finale;               // 先看這一格的故事卡，關掉後才翻到完整故事
+    else setTimeout(() => showFinale(finale), 800);
   }
   requestNarrations();
   renderBoard(); renderGoals(); renderSide(); renderTray();
@@ -1150,14 +1185,14 @@ function friendlyError(err) {
   return m;
 }
 
-function callLLM(prompt, system = SYSTEM_PROMPT) {
-  return AI.provider === "xai" ? callXAI(prompt, system) : callGemini(prompt, system);
+function callLLM(prompt, system = SYSTEM_PROMPT, raw = false) {
+  return AI.provider === "xai" ? callXAI(prompt, system, raw) : callGemini(prompt, system, raw);
 }
 
 const cleanLine = t => t.replace(/^["「『]|["」』]$/g, "").split("\n").map(x => x.trim()).filter(Boolean)[0] || "";
 
 // xAI Grok：OpenAI 相容的 chat completions
-async function callXAI(prompt, system) {
+async function callXAI(prompt, system, raw = false) {
   const res = await fetch("https://api.x.ai/v1/chat/completions", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Authorization": "Bearer " + AI.key },
@@ -1171,7 +1206,7 @@ async function callXAI(prompt, system) {
   if (!res.ok) throw new Error((data.error && (data.error.message || data.error)) || data.message || "HTTP " + res.status);
   const text = (data.choices?.[0]?.message?.content || "").trim();
   if (!text) throw new Error("模型沒有回傳文字");
-  return cleanLine(text);
+  return raw ? text : cleanLine(text);
 }
 
 // 列出這把金鑰能用的模型
@@ -1188,7 +1223,7 @@ async function listModels() {
   return (data.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => m.name.replace("models/", ""));
 }
 
-async function callGemini(prompt, system = SYSTEM_PROMPT) {
+async function callGemini(prompt, system = SYSTEM_PROMPT, raw = false) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(AI.model)}:generateContent`;
   const res = await fetch(url, {
     method: "POST",
@@ -1196,14 +1231,14 @@ async function callGemini(prompt, system = SYSTEM_PROMPT) {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.9, maxOutputTokens: 400 },
+      generationConfig: { temperature: 0.9, maxOutputTokens: 1000 },
     }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data.error && data.error.message) || "HTTP " + res.status);
   const text = (data.candidates?.[0]?.content?.parts || []).map(x => x.text || "").join("").trim();
   if (!text) throw new Error("模型沒有回傳文字");
-  return cleanLine(text);
+  return raw ? text : cleanLine(text);
 }
 
 // update() 之後呼叫：替需要旁白、還沒有快取的格子送出請求
@@ -1449,7 +1484,8 @@ function openModal(html, cls = "") {
 function closeModal() {
   $("overlay").classList.remove("show");
   storyOpen = null;
-  if (pendingEnding) { const [e, isNew] = pendingEnding; pendingEnding = null; setTimeout(() => showEnding(e, isNew), 250); }
+  finaleOpen = null;
+  if (pendingEnding) { const f = pendingEnding; pendingEnding = null; setTimeout(() => showFinale(f), 250); }
 }
 // 故事卡：點畫面任何地方都關閉；其他視窗：點外面才關閉
 $("overlay").addEventListener("click", e => {
@@ -1483,11 +1519,39 @@ function showStory(i) {
   openModal(storyCardHTML(i), "story");
 }
 
-function showEnding(e, isNew) {
-  openModal(`<div class="bigseal"><div class="k">${isNew ? "新 結 局" : "終 幕"}</div><div class="n">${e.title}</div></div>
-    <p>已寫出 ${collected.size} / ${LEVEL.endings.length} 個結局</p>
-    <div class="row"><button class="pill ghostly" onclick="closeModal()">繼續改寫</button>
-    <button class="pill" onclick="resetBoard();closeModal()">重新開始</button></div>`);
+function showEnding(e, isNew) { showFinale({ ending: e, isNew }); }
+
+
+/* =====================================================================
+   故事完成：排滿 6 格（或達成結局）後的完整故事頁
+   ===================================================================== */
+// 玩家目前的 6 格，跟某個結局的標準路線比對，算出已經完成幾步（依序比對，中間可以夾雜其他格子）
+const samePanel = (p, step) => p.actor === step[0] && (p.target || null) === step[1] && p.scene === step[2] && p.action === step[3];
+function progressOf(id) {
+  const route = ROUTES[id]; let k = 0;
+  for (const p of panels) if (k < route.length && samePanel(p, route[k])) k++;
+  return k;
+}
+// 最接近的結局：優先找還沒達成的
+function nearestEnding(onlyId) {
+  const pool = onlyId ? LEVEL.endings.filter(e => e.id === onlyId)
+    : LEVEL.endings.filter(e => !collected.has(e.id)).length ? LEVEL.endings.filter(e => !collected.has(e.id)) : LEVEL.endings;
+  let best = pool[0], bestK = -1;
+  for (const e of pool) { const k = progressOf(e.id); if (k > bestK) { best = e; bestK = k; } }
+  return { ending: best, k: bestK, total: ROUTES[best.id].length };
+}
+const endingName = e => collected.has(e.id) ? e.title : "？？？";
+const progressBar = (k, n) => `<div class="bar"><i style="width:${(k / n) * 100}%"></i></div><div class="barlabel">已完成 ${k} / ${n} 步</div>`;
+const wastedCount = () => result.panels.filter((r, i) => r.status === "locked" || (r.status === "nothing")).length;
+
+// 每一格在完整故事裡的那一句
+function panelLine(i) {
+  const r = result.panels[i];
+  if (r.status === "empty") return null;
+  if (r.status === "locked") return { text: "（這一格用了還沒解鎖的卡，什麼也沒發生）", dim: true };
+  if (needsNarration(r)) { const n = narration(i); return { text: n.kind === "loading" ? "……" : n.text, dim: true, ai: n.kind === "ai" }; }
+  if (r.status === "nothing") return { text: r.text, dim: true };
+  return { text: r.text + r.events.map(e => " " + e.text).join("") };
 }
 
 // 目前的題目：玩家在結局圖鑑點哪個結局，就以那個結局為目標；預設照神話原本的故事走
@@ -1532,7 +1596,13 @@ function setTarget(id) {
 }
 
 function showHint() {
+  finaleOpen = null;
   const h = ROUTE_HINTS[target], idx = LEVEL.endings.findIndex(e => e.id === target), done = collected.has(target);
+  // C：依照玩家目前的 6 格，標出這條路線完成到第幾步
+  const k = progressOf(target), w = wastedCount(), empties = panels.filter(isEmpty).length, need = h.steps.length - k;
+  const warn = [];
+  if (w) warn.push(`有 ${w} 格沒有推動主線劇情（灰色或「尚未解鎖」的格子），它們佔用了位置，可以換掉。`);
+  if (need > 0 && empties < need) warn.push(`還需要 ${need} 步，但只剩 ${empties} 個空格，先清掉一些用不到的格子。`);
   const note = target === "original"
     ? "粗體字是要用到的場景卡和動作卡。照著這 6 步排，就是神話原本的結局；想走別的結局，點左邊結局圖鑑的其他結局。"
     : "粗體字是要用到的場景卡和動作卡。想換別的結局，點左邊結局圖鑑的其他結局。";
@@ -1541,23 +1611,102 @@ function showHint() {
     <p>${ENDING_SUB[target][1]}</p>
     <div class="why myth">
       <h4>${h.title}</h4>
-      <ol>${h.steps.map(t => `<li>${t}</li>`).join("")}</ol>
+      ${progressBar(k, h.steps.length)}
+      <ol>${h.steps.map((t, j) => `<li class="${j < k ? "ok" : j === k ? "next" : ""}">${j < k ? "✓ " : j === k ? "➜ " : ""}${t}</li>`).join("")}</ol>
       <div class="note">✦ ${note}</div>
+      ${warn.map(x => `<div class="note">✦ ${x}</div>`).join("")}
     </div>
     <div class="row">${done ? `<button class="pill ghostly" onclick="loadRoute('${target}');closeModal()">重看這條故事</button>` : ""}
       <button class="pill" onclick="closeModal()">知道了</button></div>`);
+}
+
+// AI 把六格寫成一篇完整故事
+const epiCache = new Map();   // 整個版面（JSON）→ { status, title, text }
+const EPI_SYSTEM = `你是一本希臘神話繪本的說書人。玩家用六格漫畫排出了一個故事，請把它改寫成一篇通順完整的短篇故事。
+規則：
+1. 使用繁體中文。第一行是 4～10 個字的故事標題（不要加書名號或「標題：」），第二行起是 100～160 字的故事正文。
+2. 依照六格的順序敘述，不可以加入格子裡沒有發生的重大事件，也不可以改變任何人的生死。
+3. 如果故事達成了結局，就以那個結局收尾；如果沒有，就停在最後一格，留下一點懸念。
+4. 語氣像說給孩子聽的神話故事，適合所有年齡。只輸出標題和正文。`;
+function requestEpilogue(sig, ending) {
+  if (!AI.enabled || !AI.key) return;
+  const c = epiCache.get(sig);
+  if (c && !(c.status === "error" && Date.now() - c.at > 20000)) return;
+  epiCache.set(sig, { status: "loading" });
+  const lines = panels.map((p, i) => { const l = panelLine(i); return l ? `第${i + 1}格（${p.actor}${p.target ? "→" + p.target : ""}／${p.action}／${p.scene}）：${l.text}` : null; }).filter(Boolean);
+  const prompt = `【六格內容】\n${lines.join("\n")}\n\n【結局】${ending ? ending.title : "沒有達成任何結局"}\n\n請寫出標題和故事。`;
+  callLLM(prompt, EPI_SYSTEM, true)
+    .then(t => {
+      const rows = t.split("\n").map(x => x.trim()).filter(Boolean);
+      const title = (rows.shift() || "").replace(/^(標題[:：]\s*)|[《》「」]/g, "");
+      epiCache.set(sig, { status: "done", title, text: rows.join("") });
+    })
+    .catch(err => epiCache.set(sig, { status: "error", error: friendlyError(err), at: Date.now() }))
+    .finally(() => { if (finaleOpen === sig) $("modal").innerHTML = finaleHTML(finaleArgs); });
+}
+
+let finaleOpen = null, finaleArgs = null, lastFinaleSig = null;
+
+function finaleHTML({ ending, isNew }) {
+  const sig = JSON.stringify(panels);
+  const epi = epiCache.get(sig);
+  const title = epi && epi.status === "done" && epi.title ? epi.title : ending ? ending.title : "未完的故事";
+  let epiHTML;
+  if (!AI.enabled || !AI.key) epiHTML = `<div class="epi dim">設定 AI 金鑰後，說書人會把六格寫成一篇完整的故事（選單 → AI 說書人設定）。</div>`;
+  else if (!epi || epi.status === "loading") epiHTML = `<div class="epi dim loading">說書人正在把六格寫成一篇故事</div>`;
+  else if (epi.status === "error") epiHTML = `<div class="epi dim"><span class="aierr">AI 寫故事失敗：${epi.error}</span></div>`;
+  else epiHTML = `<div class="epi"><span class="ai">AI</span>${epi.text}</div>`;
+
+  const lines = panels.map((p, i) => {
+    const l = panelLine(i); if (!l) return "";
+    return `<li class="${l.dim ? "dim" : ""}"><b>${ROM[i]}</b><div><span class="who">${capHTML(p)}</span>${l.text}</div></li>`;
+  }).join("");
+
+  let verdict;
+  if (ending) {
+    verdict = `<div class="bigseal"><div class="k">${isNew ? "新 結 局" : "結 局"}</div><div class="n">${ending.title}</div></div>
+      <p>已寫出 ${collected.size} / ${LEVEL.endings.length} 個結局${collected.size < LEVEL.endings.length ? "，換個排法，看看故事還能怎麼走。" : "，全部完成！"}</p>`;
+  } else {
+    const k = progressOf(target), total = ROUTES[target].length, n = nearestEnding(), w = wastedCount();
+    const other = n.ending.id !== target && n.k > k
+      ? `<p class="small">✦ 另外，你的故事離「${endingName(n.ending)}」（${ENDING_SUB[n.ending.id][1]}）更近，已完成 ${n.k} / ${n.total} 步。</p>` : "";
+    verdict = `<div class="verdict">
+      <h4>這個故事還沒走到任何結局</h4>
+      <p>這次的題目是「${ENDING_SUB[target][1]}」。</p>
+      ${progressBar(k, total)}${other}
+      ${w ? `<p class="small">✦ 有 ${w} 格沒有推動主線劇情，佔用了位置。把它們換掉，讓故事接下去。</p>` : ""}
+    </div>`;
+  }
+  return `<div class="finalebook">
+    <div class="over">故 事 完 成</div><h2>${title}</h2>
+    ${epiHTML}
+    <h4 class="sec">六格故事</h4><ol class="lines">${lines}</ol>
+    ${verdict}
+    <div class="row">
+      <button class="pill ghostly" onclick="closeModal()">繼續修改</button>
+      ${ending ? "" : `<button class="pill ghostly" onclick="showHint()">看題目提示</button>`}
+      <button class="pill" onclick="resetBoard();closeModal()">重新開始</button>
+    </div></div>`;
+}
+
+function showFinale(args) {
+  const sig = JSON.stringify(panels);
+  lastFinaleSig = sig; finaleOpen = sig; finaleArgs = args;
+  requestEpilogue(sig, args.ending);
+  openModal(finaleHTML(args), "finale");
 }
 
 function showMenu() {
   openModal(`<div class="over">選 單</div><h2>選單</h2>
     <div class="sub">開發用：一鍵擺好 A 的故事線</div>
     <div class="menu-list">${LEVEL.endings.map(e => `<button class="pill ghostly" onclick="loadRoute('${e.id}');closeModal()">${e.title.replace("原型結局：", "")}</button>`).join("")}</div>
-    <div class="row"><button class="pill" onclick="showAISettings()">AI 說書人設定</button></div>
+    <div class="row"><button class="pill" onclick="showFinale({ ending: result.endings[0] || null, isNew: false })">讀完整故事</button>
+    <button class="pill" onclick="showAISettings()">AI 說書人設定</button></div>
     <div class="row"><button class="pill ghostly" onclick="collected=new Set();saveCollected();update();closeModal()">清除結局紀錄</button>
     <button class="pill" onclick="closeModal()">關閉</button></div>`);
 }
 
-function resetBoard() { panels = emptyPanels(); shownSig = []; sel = 0; prevKeys = null; prevEndings = new Set(); update(); }
+function resetBoard() { panels = emptyPanels(); shownSig = []; lastFinaleSig = null; sel = 0; prevKeys = null; prevEndings = new Set(); update(); }
 
 $("btn-back").onclick = () => showScreen("units");
 $("btn-reset").onclick = resetBoard;
