@@ -1711,6 +1711,7 @@ function requestEpilogue(sig, ending) {
   const c = epiCache.get(sig);
   if (c && !(c.status === "error" && Date.now() - c.at > 20000)) return;
   epiCache.set(sig, { status: "loading" });
+  if (!panels.some((_, i) => panelLine(i))) return;   // 一格都還沒寫，不要讓 AI 憑空編故事
   const lines = panels.map((p, i) => { const l = panelLine(i); return l ? `第${i + 1}格（${p.actor}${p.target ? "→" + p.target : ""}／${p.action}／${p.scene}）：${l.text}` : null; }).filter(Boolean);
   const prompt = `【六格內容】\n${lines.join("\n")}\n\n【結局】${ending ? ending.title : "沒有達成任何結局"}\n\n請寫出標題和故事。`;
   callLLM(prompt, EPI_SYSTEM, true)
@@ -1763,6 +1764,12 @@ function paintingHTML() {
 }
 
 function finaleHTML({ ending, isNew }) {
+  if (!panels.some((_, i) => panelLine(i))) {
+    return `<div class="finalebook">
+      <div class="over">完 整 故 事</div><h2>故事還是一片空白</h2>
+      <div class="epi dim">你還沒有寫下任何一格。<br>從下方把<b>場景</b>、<b>角色</b>和<b>動作卡</b>拖進漫畫格，故事就會開始；排滿六格後，說書人會把它寫成一篇完整的故事。</div>
+      <div class="row"><button class="pill" onclick="closeModal()">開始寫故事</button></div></div>`;
+  }
   const sig = JSON.stringify(panels);
   const epi = epiCache.get(sig);
   const title = epi && epi.status === "done" && epi.title ? epi.title : ending ? ending.title : "未完的故事";
