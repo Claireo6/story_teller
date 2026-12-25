@@ -1,17 +1,68 @@
-# 法厄同駕車｜B 遊戲邏輯交接說明
+# 神話說書人：互動性卡牌遊戲
 
-這個資料夾是 B 負責的部分：把 A 的故事變成程式能計算的規則，並判斷玩家擺出的 6 格故事達成了哪個結局。這裡**不含畫面**，畫面由 C 做。
+Mythic Storyteller: An Interactive Card Game
 
-## 檔案
+生成式人工智慧導論期末專題。本作品以希臘神話〈法厄同駕車〉為題材，玩家把場景、角色和動作卡拖進六格漫畫，排出故事的前因後果，走向六種不同的結局。
+
+- 線上試玩：https://claireo6.github.io/story_teller/
+- 程式碼：https://github.com/Claireo6/story_teller
+
+## 怎麼執行
+
+| 要做的事 | 方法 | 需要安裝 |
+|---|---|---|
+| 玩遊戲 | 雙擊 `index.html`，用瀏覽器開啟 | 不用 |
+| 檢查規則引擎（19 項測試） | `node --test tests/engine.test.js` | Node.js 18 以上 |
+| 檢查六條結局路線和拖放操作（96 次拖放） | `python drag_test.py` | Python、Playwright 和 Google Chrome（見下方） |
+
+測試指令都要在這個資料夾裡執行。第一次執行拖放測試前，先安裝 Playwright（瀏覽器會直接使用電腦上的 Google Chrome）：
+
+```
+python -m pip install playwright
+```
+
+AI 說書人需要玩家自己的 Google Gemini 或 xAI Grok 金鑰，在遊戲的「選單 → AI 說書人設定」輸入。沒有金鑰也能玩完整個遊戲，旁白會改用內建的句子。
+
+## 檔案說明
+
+| 檔案 | 內容 |
+|---|---|
+| `index.html` | 遊戲主程式：畫面、拖放操作、AI 說書人 |
+| `level1.js` | 關卡資料：角色、場景、動作卡、規則、結局條件 |
+| `engine.js` | 規則引擎：逐格計算故事、解鎖卡片、判定結局 |
+| `tests/engine.test.js` | 規則引擎的自動測試 |
+| `drag_test.py` | 介面的自動測試 |
+| `debug.html` | 開發時測試規則用的頁面 |
+| `design/phaethon_ui_D.html` | 介面美術的原始設計稿 |
+| `img/fall_of_phaethon.jpg` | 神話原典頁使用的版畫〈法厄同的墜落〉 |
+
+## 小組分工
+
+| 組員 | 負責部分 | 下方開發文件中的代號 |
+|---|---|---|
+| 曾煦 | 故事內容 | A |
+| 孫正蓉 | 遊戲邏輯與自動測試 | B |
+| 林余庭 | 遊戲介面與 AI 串接 | C |
+| 林睿宸 | 美術設計 | D |
+
+---
+
+以下是開發期間組員之間的交接文件，保留作為開發紀錄。
+
+# 開發文件一：遊戲邏輯
+
+這部分把 A 的故事變成程式能計算的規則，並判斷玩家擺出的 6 格故事達成了哪個結局。遊戲畫面見「開發文件二」。
+
+## 邏輯相關檔案
 
 | 檔案 | 內容 | 誰會去改它 |
 |---|---|---|
 | `level1.js` | 關卡資料：角色、場景、動作卡、規則、解鎖、結局條件 | A 改劇情時、B |
 | `engine.js` | 規則引擎：逐格計算、解鎖、外星人被動、結局判定 | B |
 | `debug.html` | 測試頁：雙擊打開就能擺 6 格、看結果，上方按鈕可一鍵載入 A 的 6 條故事線 | 測試用，任何人 |
-| `tests/engine.test.js` | 自動測試（17 項，全部通過） | B |
+| `tests/engine.test.js` | 自動測試（19 項，全部通過） | B |
 
-## 怎麼執行
+## 測試規則
 
 | 要做的事 | 方法 |
 |---|---|
@@ -125,11 +176,11 @@ A 的故事有幾處沒寫清楚，或前後不一致，B 照下面的方式補�
 
 ---
 
-# C 遊戲介面：`index.html`
+# 開發文件二：遊戲介面 `index.html`
 
 玩家實際玩的畫面。美術和版面採用 D 的設計稿（`design/phaethon_ui_D.html`），C 加上拖放、接引擎、彈出畫面。
 
-**線上試玩**：https://claireo6.github.io/story_teller/（要先到 Settings → Pages 開啟）
+**線上試玩**：https://claireo6.github.io/story_teller/
 
 | 檔案 | 內容 |
 |---|---|
